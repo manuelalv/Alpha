@@ -1,0 +1,19 @@
+# Godot 4 cache & imports
+.godot/
+.import/
+*.translation
+
+# Build outputs (APKs are published in GitHub Releases)
+build/
+*.apk
+*.aab
+*.idsig
+
+# Local / OS files
+.DS_Store
+Thumbs.db
+*.swp
+*~
+__pycache__/
+*.pyc
+*.blend1
