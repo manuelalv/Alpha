@@ -1,230 +1,300 @@
 """
-Alpha v0.5.0 — Escultura orgánica en Blender 4.0 de MATEO REYES (mateo_character.glb)
-Usa Subdivision Surface (nivel 2), sombreado suave (shade_smooth), proporciones anatómicas
-naturales, rostro esculpido suavizado, cabello en mechones orgánicos, chaqueta con solapas y
-pliegues reales, jeans entallados, botas anatómicas y equipamiento táctico (radio + linterna).
+Alpha v0.6.0 — Mateo Reyes (mateo_character.glb)
+Un solo cuerpo continuo (Skin + Subsurf) sin mallas duplicadas ni solapadas,
+chaqueta táctica verde oliva con cuello y solapas pegadas, cinturón 3D real,
+jeans azul oscuro, botas sólidas apoyadas en el suelo, rostro limpio con
+mandíbula definida y cabello ajustado estilo protagonista de survival horror.
 """
 import math
 import os
 import bpy
+from mathutils import Vector
 
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-OUT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", "assets", "models"))
-os.makedirs(OUT_DIR, exist_ok=True)
-
-
-def clear_scene():
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+OUT_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "models"))
 
 
-def make_mat(name, base_color, roughness=0.75, metallic=0.04, subsurface=0.0, emission=None, emission_strength=0.0):
-    mat = bpy.data.materials.new(name=name)
-    mat.use_nodes = True
-    bsdf = mat.node_tree.nodes.get("Principled BSDF")
-    if bsdf:
-        bsdf.inputs["Base Color"].default_value = (*base_color, 1.0)
-        bsdf.inputs["Roughness"].default_value = roughness
-        bsdf.inputs["Metallic"].default_value = metallic
-        if subsurface > 0.0 and "Subsurface Weight" in bsdf.inputs:
-            bsdf.inputs["Subsurface Weight"].default_value = subsurface
-        if emission is not None and emission_strength > 0.0:
-            bsdf.inputs["Emission Color"].default_value = (*emission, 1.0)
-            bsdf.inputs["Emission Strength"].default_value = emission_strength
-    return mat
+def mat(name, col, rough=0.78, metal=0.0, sss=0.0, sheen=0.0):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*col, 1.0)
+    b.inputs["Roughness"].default_value = rough
+    b.inputs["Metallic"].default_value = metal
+    if sss and "Subsurface Weight" in b.inputs:
+        b.inputs["Subsurface Weight"].default_value = sss
+    if sheen and "Sheen Weight" in b.inputs:
+        b.inputs["Sheen Weight"].default_value = sheen
+    return m
 
 
-def smooth_subsurf(obj, levels=2):
-    mod = obj.modifiers.new("Subsurf", "SUBSURF")
-    mod.levels = levels
-    mod.render_levels = levels
-    bpy.context.view_layer.objects.active = obj
-    bpy.ops.object.modifier_apply(modifier="Subsurf")
+def smooth(obj):
     for p in obj.data.polygons:
         p.use_smooth = True
-    return obj
 
 
-def add_organic_limb(name, p0, p1, r0, r1, r_mid, mat, seg=18, sub=1):
-    """Crea una extremidad o segmento anatómico ahusado y suave entre dos puntos 3D."""
-    import bmesh
-    from mathutils import Vector, Matrix
+def add_sphere(name, loc, scale, material, rot=(0, 0, 0), seg=24, rings=16):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=seg, ring_count=rings, location=loc)
+    o = bpy.context.active_object
+    o.name = name
+    o.scale = scale
+    o.rotation_euler = rot
+    bpy.ops.object.transform_apply(scale=True, rotation=True)
+    smooth(o)
+    o.data.materials.append(material)
+    return o
 
-    v0 = Vector(p0)
-    v1 = Vector(p1)
-    axis = v1 - v0
-    length = axis.length
+
+def add_box(name, loc, size, material, rot=(0, 0, 0), bevel=0.004, seg=2):
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc)
+    o = bpy.context.active_object
+    o.name = name
+    o.scale = size
+    o.rotation_euler = rot
+    bpy.ops.object.transform_apply(scale=True, rotation=True)
+    if bevel > 0.0:
+        md = o.modifiers.new("Bevel", "BEVEL")
+        md.width = bevel
+        md.segments = seg
+        bpy.ops.object.modifier_apply(modifier="Bevel")
+    smooth(o)
+    o.data.materials.append(material)
+    return o
+
+
+def add_tube(name, p0, p1, r0, r1, material, seg=16):
+    v0, v1 = Vector(p0), Vector(p1)
+    d = v1 - v0
+    length = d.length
     if length < 1e-5:
         return None
-    z_dir = axis.normalized()
-    up = Vector((0, 0, 1)) if abs(z_dir.z) < 0.95 else Vector((0, 1, 0))
-    x_dir = up.cross(z_dir).normalized()
-    y_dir = z_dir.cross(x_dir).normalized()
-
-    mesh = bpy.data.meshes.new(name)
-    bm = bmesh.new()
-
-    rings = [
-        (0.0, r0 * 0.88),
-        (0.08, r0),
-        (0.32, (r0 + r_mid) * 0.52),
-        (0.55, r_mid),
-        (0.82, (r_mid + r1) * 0.52),
-        (0.94, r1),
-        (1.0, r1 * 0.85),
-    ]
-    ring_verts = []
-    for t, rad in rings:
-        center = v0 + axis * t
-        verts = []
-        for i in range(seg):
-            ang = 2.0 * math.pi * i / seg
-            pos = center + (x_dir * math.cos(ang) + y_dir * math.sin(ang)) * rad
-            verts.append(bm.verts.new(pos))
-        ring_verts.append(verts)
-
-    for r_i in range(len(ring_verts) - 1):
-        a = ring_verts[r_i]
-        b = ring_verts[r_i + 1]
-        for i in range(seg):
-            ni = (i + 1) % seg
-            bm.faces.new((a[i], a[ni], b[ni], b[i]))
-
-    # Cap ends
-    bm.faces.new(list(reversed(ring_verts[0])))
-    bm.faces.new(ring_verts[-1])
-
-    bm.to_mesh(mesh)
-    bm.free()
-
-    obj = bpy.data.objects.new(name, mesh)
-    bpy.context.collection.objects.link(obj)
-    obj.data.materials.append(mat)
-    if sub > 0:
-        smooth_subsurf(obj, sub)
-    else:
-        for p in obj.data.polygons:
-            p.use_smooth = True
-    return obj
+    bpy.ops.mesh.primitive_cone_add(
+        vertices=seg, radius1=r0, radius2=r1, depth=length, location=(v0 + v1) * 0.5
+    )
+    o = bpy.context.active_object
+    o.name = name
+    o.rotation_euler = d.normalized().to_track_quat("Z", "Y").to_euler()
+    bpy.ops.object.transform_apply(scale=True, rotation=True)
+    smooth(o)
+    o.data.materials.append(material)
+    return o
 
 
-def add_sculpt_part(name, kind, scale, loc=(0, 0, 0), rot=(0, 0, 0), mat=None, sub=2):
-    if kind == "sphere":
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=14, radius=1.0, location=loc, rotation=rot)
-    elif kind == "cube":
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=loc, rotation=rot)
-    else:
-        bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=1.0, depth=1.0, location=loc, rotation=rot)
-    obj = bpy.context.active_object
-    obj.name = name
-    obj.scale = scale
-    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-    if mat:
-        obj.data.materials.append(mat)
-    if sub > 0:
-        smooth_subsurf(obj, sub)
-    else:
-        for p in obj.data.polygons:
-            p.use_smooth = True
-    return obj
+def add_torus_oval(name, loc, rx, ry, tube_r, height_s, material, seg=28):
+    bpy.ops.mesh.primitive_torus_add(
+        major_segments=seg, minor_segments=10,
+        major_radius=1.0, minor_radius=tube_r, location=loc
+    )
+    o = bpy.context.active_object
+    o.name = name
+    o.scale = (rx, ry, height_s)
+    bpy.ops.object.transform_apply(scale=True)
+    smooth(o)
+    o.data.materials.append(material)
+    return o
 
 
-def build_organic_mateo():
-    clear_scene()
-    m_skin = make_mat("MateoSkin", (0.64, 0.48, 0.39), roughness=0.58, metallic=0.0, subsurface=0.15)
-    m_lips = make_mat("MateoLips", (0.50, 0.32, 0.28), roughness=0.45)
-    m_hair = make_mat("MateoHair", (0.08, 0.065, 0.052), roughness=0.68, metallic=0.05)
-    m_jacket = make_mat("MateoJacket", (0.17, 0.21, 0.16), roughness=0.84, metallic=0.04)
-    m_jacket_dark = make_mat("MateoJacketTrim", (0.11, 0.14, 0.11), roughness=0.88, metallic=0.05)
-    m_shirt = make_mat("MateoShirt", (0.11, 0.115, 0.12), roughness=0.86)
-    m_jeans = make_mat("MateoJeans", (0.11, 0.14, 0.18), roughness=0.88)
-    m_boot = make_mat("MateoBoots", (0.08, 0.065, 0.055), roughness=0.50, metallic=0.12)
-    m_leather = make_mat("MateoLeather", (0.15, 0.10, 0.07), roughness=0.52, metallic=0.14)
-    m_metal = make_mat("MateoMetal", (0.52, 0.50, 0.46), roughness=0.32, metallic=0.88)
-    m_led = make_mat("RadioGlow", (0.95, 0.64, 0.20), roughness=0.25, emission=(0.95, 0.62, 0.18), emission_strength=1.8)
-    m_eye_w = make_mat("EyeWhite", (0.82, 0.80, 0.78), roughness=0.18)
-    m_eye_i = make_mat("EyeIris", (0.12, 0.10, 0.08), roughness=0.10)
+def add_strap_curve(name, pts, width, thickness, material):
+    curve_data = bpy.data.curves.new(name + "_c", type="CURVE")
+    curve_data.dimensions = "3D"
+    curve_data.resolution_u = 10
+    spline = curve_data.splines.new("POLY")
+    spline.points.add(len(pts) - 1)
+    for i, p in enumerate(pts):
+        spline.points[i].co = (p[0], p[1], p[2], 1.0)
+    curve_data.extrude = width * 0.5
+    curve_data.bevel_depth = thickness * 0.5
+    curve_data.bevel_resolution = 2
+    obj = bpy.data.objects.new(name, curve_data)
+    bpy.context.scene.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    o = bpy.context.active_object
+    o.data.materials.append(material)
+    smooth(o)
+    return o
 
-    # === 1. BOTAS Y PIERNAS ANATÓMICAS (pose relajada natural, ligera contrapposto) ===
-    # Pierna izquierda (apoyada) y derecha (ligeramente adelantada)
-    for sx, z_fwd, yaw in ((-0.105, 0.02, 0.12), (0.11, -0.04, -0.14)):
-        # Bota esculpida suavizada
-        add_sculpt_part(f"BootFoot_{sx}", "cube", (0.105, 0.255, 0.075), (sx, z_fwd - 0.04, 0.042), (0, 0, yaw), m_boot, 2)
-        add_sculpt_part(f"BootAnkle_{sx}", "cyl", (0.056, 0.062, 0.14), (sx, z_fwd + 0.01, 0.13), (0, 0, yaw), m_boot, 1)
-        # Pantorrilla y muslo ahusados orgánicos
-        add_organic_limb(f"Calf_{sx}", (sx, z_fwd + 0.01, 0.17), (sx * 0.96, z_fwd * 0.5, 0.52), 0.058, 0.066, 0.068, m_jeans, 18, 1)
-        add_organic_limb(f"Thigh_{sx}", (sx * 0.96, z_fwd * 0.5, 0.50), (sx * 0.88, 0.0, 0.92), 0.068, 0.086, 0.082, m_jeans, 18, 1)
 
-    # === 2. CADERA, CINTURÓN Y RADIO PORTÁTIL 88.7 ===
-    add_sculpt_part("Pelvis", "sphere", (0.175, 0.125, 0.125), (0, 0.0, 0.93), mat=m_jeans, sub=1)
-    add_sculpt_part("Belt", "cyl", (0.172, 0.126, 0.042), (0, 0.0, 0.99), mat=m_leather, sub=1)
-    add_sculpt_part("BeltBuckle", "cube", (0.056, 0.024, 0.048), (0, -0.124, 0.99), mat=m_metal, sub=1)
+def build():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
 
-    # Radio portátil 88.7 en la cadera derecha
-    add_sculpt_part("BeltRadio", "cube", (0.058, 0.085, 0.125), (0.195, -0.015, 0.95), (0, 0.08, 0), m_leather, 1)
-    add_sculpt_part("RadioDial", "cube", (0.014, 0.052, 0.028), (0.224, -0.015, 0.97), mat=m_led, sub=0)
-    add_organic_limb("RadioAnt", (0.20, 0.01, 1.01), (0.23, 0.02, 1.18), 0.004, 0.0025, 0.0032, m_metal, 8, 0)
+    # Paleta realista y sombría (estilo James Sunderland / Leon RE4R)
+    m_skin = mat("Skin", (0.48, 0.34, 0.27), rough=0.58, sss=0.20)
+    m_hair = mat("Hair", (0.045, 0.030, 0.022), rough=0.65, sheen=0.22)
+    m_jacket = mat("Jacket", (0.115, 0.138, 0.105), rough=0.88, sheen=0.35)
+    m_jacket_dk = mat("JacketDark", (0.072, 0.088, 0.068), rough=0.90, sheen=0.28)
+    m_shirt = mat("Shirt", (0.28, 0.27, 0.24), rough=0.92)
+    m_jeans = mat("Jeans", (0.055, 0.074, 0.112), rough=0.92, sheen=0.18)
+    m_boots = mat("Boots", (0.042, 0.032, 0.026), rough=0.46)
+    m_leather = mat("Leather", (0.09, 0.055, 0.032), rough=0.44)
+    m_lips = mat("Lips", (0.36, 0.21, 0.18), rough=0.58)
+    m_eye_w = mat("EyeWhite", (0.82, 0.80, 0.77), rough=0.18)
+    m_iris = mat("Iris", (0.06, 0.09, 0.10), rough=0.12)
+    m_metal = mat("Metal", (0.25, 0.26, 0.28), rough=0.32, metal=0.88)
+    m_lens = mat("Lens", (0.88, 0.84, 0.68), rough=0.10)
 
-    # === 3. TORSO Y CHAQUETA DE SUPERVIVENCIA ESCULPIDA (SIN CAJAS CUADRADAS!) ===
-    # Camiseta interior anatómica (cintura estrecha -> pecho ancho)
-    add_organic_limb("InnerTorso", (0, 0.0, 0.98), (0, -0.01, 1.48), 0.150, 0.172, 0.168, m_shirt, 22, 1)
-    # Espalda y laterales curvos de la chaqueta abierta al frente
-    add_sculpt_part("JacketBack", "sphere", (0.205, 0.125, 0.285), (0, 0.032, 1.24), mat=m_jacket, sub=2)
-    add_sculpt_part("JacketLeftSide", "sphere", (0.115, 0.135, 0.285), (-0.112, -0.008, 1.235), (0, 0.06, 0.06), m_jacket, 2)
-    add_sculpt_part("JacketRightSide", "sphere", (0.115, 0.135, 0.285), (0.112, -0.008, 1.235), (0, -0.06, -0.06), m_jacket, 2)
-    # Solapas levantadas de la chaqueta + cuello alto estilo Silent Hill 2
-    add_sculpt_part("CollarBack", "cyl", (0.125, 0.115, 0.095), (0, 0.025, 1.505), (0.12, 0, 0), m_jacket_dark, 1)
-    add_sculpt_part("LapelL", "cube", (0.065, 0.032, 0.24), (-0.072, -0.122, 1.38), (0.10, 0.16, -0.18), m_jacket_dark, 2)
-    add_sculpt_part("LapelR", "cube", (0.065, 0.032, 0.24), (0.072, -0.122, 1.38), (0.10, -0.16, 0.18), m_jacket_dark, 2)
-    # Bolsillos con volumen suavizado
-    add_sculpt_part("PocketL", "cube", (0.088, 0.024, 0.098), (-0.125, -0.126, 1.31), (0, 0.22, 0), m_jacket_dark, 2)
-    add_sculpt_part("PocketR", "cube", (0.088, 0.024, 0.098), (0.125, -0.126, 1.31), (0, -0.22, 0), m_jacket_dark, 2)
+    # === 1. CUERPO CONTINUO (SOLO TORSO + BRAZOS + PIERNAS + CUELLO) ===
+    # La cabeza se esculpe aparte en su posición exacta para una mandíbula limpia (sin "cuello columna")
+    body_mats = [m_skin, m_jacket, m_jacket_dk, m_shirt, m_jeans, m_boots]
+    S, JK, JD, SH, JE, BO = range(len(body_mats))
 
-    # Correa cruzada de cuero + linterna táctica metálica en el pecho izquierdo
-    add_organic_limb("ChestStrapFront", (-0.14, -0.115, 1.46), (0.15, -0.125, 1.00), 0.020, 0.020, 0.020, m_leather, 12, 0)
-    add_organic_limb("ChestStrapBack", (-0.14, 0.115, 1.46), (0.15, 0.115, 1.00), 0.020, 0.020, 0.020, m_leather, 12, 0)
-    add_organic_limb("ChestFlashlight", (-0.135, -0.138, 1.28), (-0.132, -0.145, 1.40), 0.016, 0.022, 0.017, m_metal, 14, 0)
+    J = {}
+    BONES = []
 
-    # === 4. HOMBROS, BRAZOS Y MANOS NATURALES ===
-    # Brazo izquierdo relajado ligeramente flexionado, derecho cerca de la cadera
-    for sx, elbow, wrist in (
-        (-1, (-0.265, 0.01, 1.18), (-0.245, -0.085, 0.94)),
-        (1, (0.265, 0.00, 1.18), (0.240, -0.075, 0.95)),
-    ):
-        sh = (sx * 0.205, 0.01, 1.42)
-        add_sculpt_part(f"Deltoid_{sx}", "sphere", (0.078, 0.074, 0.080), sh, mat=m_jacket, sub=1)
-        add_organic_limb(f"UpperArm_{sx}", sh, elbow, 0.064, 0.054, 0.060, m_jacket, 16, 1)
-        add_organic_limb(f"ForeArm_{sx}", elbow, wrist, 0.052, 0.042, 0.048, m_jacket, 16, 1)
-        # Mano esculpida
-        hand_p = (wrist[0] * 0.98, wrist[1] - 0.025, wrist[2] - 0.055)
-        add_sculpt_part(f"Hand_{sx}", "sphere", (0.032, 0.044, 0.056), hand_p, (0.25, 0, sx * -0.15), m_skin, 1)
+    def j(name, pos, rx, ry, parent=None):
+        J[name] = (len(J), pos, rx, ry)
+        BONES.append((name, parent))
 
-    # === 5. CUELLO, CABEZA ANATÓMICA Y CABELLO ORGÁNICO EN MECHONES ===
-    add_organic_limb("Neck", (0, 0.01, 1.47), (0, -0.005, 1.60), 0.058, 0.050, 0.052, m_skin, 16, 1)
+    j("pelvis", (0, 0.0, 0.96), 0.156, 0.106)
+    j("waist", (0, 0.0, 1.07), 0.148, 0.104, "pelvis")
+    j("chest", (0, -0.004, 1.32), 0.180, 0.116, "waist")
+    j("clav", (0, 0.0, 1.45), 0.128, 0.090, "chest")
+    j("neck", (0, 0.004, 1.56), 0.044, 0.046, "clav")
+    j("neck_top", (0, 0.004, 1.62), 0.040, 0.042, "neck")
 
-    # Cráneo + mandíbula esculpida suavizada
-    add_sculpt_part("Cranium", "sphere", (0.098, 0.112, 0.118), (0, 0.002, 1.70), mat=m_skin, sub=2)
-    add_sculpt_part("Jawline", "sphere", (0.076, 0.084, 0.082), (0, -0.020, 1.635), (0.15, 0, 0), m_skin, 2)
-    add_sculpt_part("Chin", "sphere", (0.038, 0.036, 0.032), (0, -0.088, 1.592), mat=m_skin, sub=1)
-    # Pómulos y orejas
-    for sx in (-1, 1):
-        add_sculpt_part(f"Cheek_{sx}", "sphere", (0.038, 0.034, 0.032), (sx * 0.056, -0.078, 1.662), mat=m_skin, sub=1)
-        add_sculpt_part(f"Ear_{sx}", "sphere", (0.014, 0.026, 0.038), (sx * 0.098, 0.004, 1.675), (0, sx * 0.15, 0), m_skin, 1)
-    # Nariz, cejas, ojos realistas y labios
-    add_sculpt_part("NoseBridge", "cube", (0.020, 0.032, 0.046), (0, -0.106, 1.672), (0.26, 0, 0), m_skin, 2)
-    add_sculpt_part("Mouth", "sphere", (0.026, 0.012, 0.008), (0, -0.096, 1.622), mat=m_lips, sub=1)
-    for sx in (-1, 1):
-        add_sculpt_part(f"EyeBall_{sx}", "sphere", (0.014, 0.012, 0.011), (sx * 0.035, -0.094, 1.692), mat=m_eye_w, sub=0)
-        add_sculpt_part(f"Iris_{sx}", "sphere", (0.007, 0.006, 0.007), (sx * 0.035, -0.103, 1.692), mat=m_eye_i, sub=0)
-        add_sculpt_part(f"Brow_{sx}", "cube", (0.036, 0.014, 0.009), (sx * 0.036, -0.101, 1.712), (0, 0, sx * -0.10), m_hair, 1)
+    for s, n in ((-1, "L"), (1, "R")):
+        j("sh" + n, (s * 0.212, 0.006, 1.430), 0.068, 0.066, "clav")
+        j("el" + n, (s * 0.252, 0.014, 1.155), 0.052, 0.052, "sh" + n)
+        j("wr" + n, (s * 0.236, -0.050, 0.930), 0.036, 0.034, "el" + n)
+        j("ha" + n, (s * 0.232, -0.066, 0.858), 0.030, 0.020, "wr" + n)
 
-    # Cabello despeinado en capas suaves (estilo protagonista survival horror)
-    add_sculpt_part("HairVolume", "sphere", (0.108, 0.122, 0.105), (0, 0.014, 1.735), (0.10, 0, 0), m_hair, 2)
-    add_sculpt_part("HairBack", "sphere", (0.098, 0.068, 0.098), (0, 0.072, 1.675), mat=m_hair, sub=2)
-    # Mechones frontales cayendo hacia un lado
-    add_sculpt_part("Strand1", "cube", (0.068, 0.042, 0.056), (-0.048, -0.078, 1.755), (0.32, 0.20, 0.36), m_hair, 2)
-    add_sculpt_part("Strand2", "cube", (0.078, 0.044, 0.052), (0.036, -0.088, 1.762), (0.28, -0.18, -0.28), m_hair, 2)
-    add_sculpt_part("Strand3", "cube", (0.048, 0.038, 0.068), (-0.088, -0.032, 1.725), (0.12, 0.15, 0.25), m_hair, 2)
-    add_sculpt_part("Strand4", "cube", (0.048, 0.038, 0.068), (0.088, -0.032, 1.725), (0.12, -0.15, -0.25), m_hair, 2)
+        j("hip" + n, (s * 0.096, 0.0, 0.942), 0.092, 0.096, "pelvis")
+        j("kn" + n, (s * 0.096, -0.010, 0.510), 0.068, 0.072, "hip" + n)
+        j("an" + n, (s * 0.096, 0.002, 0.105), 0.048, 0.050, "kn" + n)
+        j("to" + n, (s * 0.098, -0.118, 0.040), 0.046, 0.038, "an" + n)
+
+    me = bpy.data.meshes.new("MateoBody")
+    verts = [None] * len(J)
+    for n, (i, p, rx, ry) in J.items():
+        verts[i] = p
+    edges = [(J[n][0], J[p][0]) for n, p in BONES if p]
+    me.from_pydata(verts, edges, [])
+    me.update()
+
+    ob = bpy.data.objects.new("MateoBody", me)
+    bpy.context.scene.collection.objects.link(ob)
+    bpy.context.view_layer.objects.active = ob
+    ob.select_set(True)
+
+    sk = ob.modifiers.new("Skin", "SKIN")
+    sk.use_smooth_shade = True
+    sk.branch_smoothing = 0.85
+    ob.data.skin_vertices[0].data[J["pelvis"][0]].use_root = True
+    for n, (i, p, rx, ry) in J.items():
+        ob.data.skin_vertices[0].data[i].radius = (rx, ry)
+    bpy.ops.object.modifier_apply(modifier="Skin")
+
+    ss = ob.modifiers.new("Sub", "SUBSURF")
+    ss.levels = 2
+    ss.render_levels = 2
+    bpy.ops.object.modifier_apply(modifier="Sub")
+
+    for m in body_mats:
+        ob.data.materials.append(m)
+
+    # Asignación limpia sin zig-zag (el cinturón es un aro 3D real aparte)
+    for p in ob.data.polygons:
+        p.use_smooth = True
+        c = p.center
+        ax, y, z = abs(c.x), c.y, c.z
+        if z > 1.525 and ax < 0.075:
+            p.material_index = S
+        elif z < 0.135:
+            p.material_index = BO
+        elif z < 0.920 and ax > 0.180:
+            p.material_index = S
+        elif z < 0.960 and ax < 0.180:
+            p.material_index = JE
+        elif ax < 0.052 and y < -0.070 and 1.02 < z < 1.50:
+            p.material_index = SH
+        else:
+            p.material_index = JK
+
+    # === 2. CABEZA ESCULPIDA LIMPIA (mandíbula definida, cráneo real) ===
+    head = add_sphere("Head", (0, -0.004, 1.682), (0.088, 0.104, 0.114), m_skin, seg=32, rings=22)
+    for v in head.data.vertices:
+        # Afinamiento natural de mandíbula y barbilla
+        if v.co.z < 1.655:
+            t = max(0.0, (1.655 - v.co.z) / 0.09)
+            v.co.x *= 1.0 - 0.34 * t
+            if v.co.y < 0:
+                v.co.y *= 1.0 + 0.05 * t
+            else:
+                v.co.y *= 1.0 - 0.25 * t
+        # Frente más plana y pómulos suaves
+        if v.co.y < -0.06 and 1.66 < v.co.z < 1.72:
+            v.co.y += 0.008
+    head.data.update()
+    smooth(head)
+
+    # Cabello ajustado al cráneo cubriendo toda la coronilla y frente superior
+    hair = add_sphere("HairCap", (0, 0.008, 1.728), (0.097, 0.116, 0.096), m_hair, rot=(0.12, 0, 0), seg=32, rings=20)
+    for v in hair.data.vertices:
+        if v.co.y < -0.042 and v.co.z < 1.716:
+            v.co.y += 0.036
+        if v.co.y > 0.045 and v.co.z < 1.668:
+            v.co.z -= 0.032
+    hair.data.update()
+    smooth(hair)
+
+    for s in (-1, 1):
+        add_sphere(f"Sideburn_{s}", (s * 0.084, -0.008, 1.680), (0.013, 0.022, 0.040), m_hair, seg=14, rings=10)
+        add_sphere(f"Ear_{s}", (s * 0.086, 0.006, 1.666), (0.010, 0.019, 0.028), m_skin, rot=(0, s * -0.10, 0), seg=14, rings=10)
+        # Ojos con párpado superior oscuro y cejas visibles
+        add_sphere(f"Eye_{s}", (s * 0.031, -0.089, 1.682), (0.0125, 0.0085, 0.0095), m_eye_w, seg=16, rings=10)
+        add_sphere(f"Iris_{s}", (s * 0.031, -0.0965, 1.682), (0.0062, 0.0042, 0.0062), m_iris, seg=14, rings=8)
+        add_box(f"Lash_{s}", (s * 0.031, -0.095, 1.6895), (0.025, 0.008, 0.0032), m_hair, bevel=0.001, seg=1)
+        add_box(f"Brow_{s}", (s * 0.032, -0.094, 1.703), (0.030, 0.009, 0.0065), m_hair, rot=(0, 0, s * -0.08), bevel=0.0015, seg=1)
+
+    add_box("Nose", (0, -0.102, 1.656), (0.014, 0.021, 0.032), m_skin, rot=(0.24, 0, 0), bevel=0.005, seg=2)
+    add_sphere("Mouth", (0, -0.093, 1.622), (0.023, 0.008, 0.0052), m_lips, seg=16, rings=8)
+
+    # === 3. CHAQUETA: CUELLO, SOLAPAS PLANAS Y BOLSILLOS RECTANGULARES ===
+    add_torus_oval("JacketCollar", (0, 0.004, 1.505), 0.072, 0.078, 0.34, 0.090, m_jacket_dk)
+    for s in (-1, 1):
+        # Solapas rectas planas pegadas al pecho
+        add_box(
+            f"Lapel_{s}", (s * 0.064, -0.104, 1.385), (0.038, 0.014, 0.195), m_jacket_dk,
+            rot=(0.08, s * -0.08, s * 0.04), bevel=0.004, seg=2
+        )
+        # Bolsillos tácticos de pecho con solapa superior
+        add_box(
+            f"Pocket_{s}", (s * 0.112, -0.110, 1.300), (0.056, 0.014, 0.066), m_jacket_dk,
+            rot=(0, s * -0.26, 0), bevel=0.003, seg=1
+        )
+        add_box(
+            f"PocketFlap_{s}", (s * 0.112, -0.116, 1.330), (0.060, 0.016, 0.018), m_jacket,
+            rot=(0, s * -0.26, 0), bevel=0.003, seg=1
+        )
+
+    # === 4. CINTURÓN 3D REAL + RADIO + CORREA + LINTERNA ===
+    add_torus_oval("BeltRing", (0, 0.0, 0.962), 0.152, 0.106, 0.145, 0.165, m_leather)
+    add_box("Buckle", (0, -0.122, 0.962), (0.038, 0.016, 0.030), m_metal, bevel=0.003, seg=1)
+
+    # Radio portátil bien apoyada sobre la cadera derecha
+    add_box("RadioBody", (0.168, -0.015, 0.922), (0.038, 0.052, 0.095), m_metal, rot=(0, 0, -0.08), bevel=0.005, seg=2)
+    add_tube("RadioAnt", (0.172, -0.015, 0.970), (0.176, -0.015, 1.090), 0.0045, 0.003, m_metal, seg=10)
+
+    # Correa de cuero ajustada al pecho y espalda
+    add_strap_curve(
+        "ChestStrapFront",
+        [(-0.145, -0.048, 1.472), (-0.088, -0.118, 1.362), (0.0, -0.125, 1.230), (0.095, -0.114, 1.090), (0.142, -0.072, 0.972)],
+        width=0.026, thickness=0.012, material=m_leather
+    )
+    add_strap_curve(
+        "ChestStrapBack",
+        [(-0.145, 0.068, 1.472), (-0.072, 0.120, 1.345), (0.025, 0.122, 1.205), (0.108, 0.104, 1.072), (0.142, 0.072, 0.972)],
+        width=0.026, thickness=0.012, material=m_leather
+    )
+    # Linterna táctica sujeta directamente en la parte frontal de la correa
+    add_tube("FlashBody", (-0.110, -0.122, 1.298), (-0.100, -0.126, 1.402), 0.014, 0.015, m_metal, seg=14)
+    add_tube("FlashHead", (-0.100, -0.126, 1.398), (-0.098, -0.128, 1.425), 0.019, 0.022, m_metal, seg=14)
+    add_tube("FlashLens", (-0.098, -0.128, 1.423), (-0.097, -0.129, 1.430), 0.018, 0.018, m_lens, seg=14)
+
+    # Suelas gruesas fusionadas con las botas (asentadas en z = 0)
+    for s in (-1, 1):
+        add_box(f"BootSole_{s}", (s * 0.098, -0.056, 0.020), (0.088, 0.185, 0.040), m_boots, bevel=0.012, seg=2)
 
     path = os.path.join(OUT_DIR, "mateo_character.glb")
     bpy.ops.export_scene.gltf(
@@ -234,8 +304,8 @@ def build_organic_mateo():
         export_apply=True,
         export_materials="EXPORT",
     )
-    print(f"[Alpha Assets v0.5.0] Mateo Reyes orgánico exportado: {path}")
+    print("Mateo v0.6.0 final exportado:", path)
 
 
 if __name__ == "__main__":
-    build_organic_mateo()
+    build()

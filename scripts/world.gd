@@ -246,7 +246,7 @@ func _spawn_locker(pos: Vector3, rot_y_deg: float, label: String, jammed := fals
 		lk.empty_message = empty_msg
 	add_child(lk)
 	# Posición de interacción ligeramente frente al casillero
-	var fwd := Vector3(sin(deg_to_rad(rot_y_deg)), 0, cos(deg_to_rad(rot_y_deg))) * -0.55
+	var fwd := Vector3(sin(deg_to_rad(rot_y_deg)), 0, cos(deg_to_rad(rot_y_deg))) * 0.55
 	interactables.append({
 		"type": "locker",
 		"node": lk,
@@ -553,6 +553,8 @@ func _build_level() -> void:
 	_add_flicker_light(Vector3(-6.2, H - 0.48, 0.0), Color(0.76, 0.84, 0.78), 1.25, 8.8, 0.38)
 	_add_flicker_light(Vector3(-5.8, H - 0.48, -10.4), Color(0.88, 0.78, 0.64), 1.25, 8.5, 0.45)
 	_add_flicker_light(Vector3(7.4, H - 0.48, -10.0), Color(0.96, 0.34, 0.16), 2.25, 10.0, 0.52)
+
+	_polish_environment()
 
 	# Capas de niebla + ceniza
 	_add_fog_card(Vector3(0.0, 1.1, 1.5), Vector2(4.2, 2.2), 0.14)
@@ -1208,3 +1210,172 @@ func _on_victory() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	victory_body.text = "Los candados ceden con un chirrido seco.\nAl cruzar la Reja Norte, el cielo del Patio de Ceniza está cubierto por una niebla inmóvil.\n\nEn el bolsillo, tu radio vuelve a encenderse sola...\nDocumentos archivados: %d / %d · Próximamente: Capítulo 2 — El Patio de Ceniza." % [clues_found, TOTAL_CLUES]
 	victory_panel.visible = true
+
+# ============================================================================
+# v0.6.0 — PULIDO DE ENTORNO (molduras, zócalos, mugre, charcos, carteles)
+# ============================================================================
+var _mat_trim: StandardMaterial3D
+var _mat_dado: StandardMaterial3D
+var _mat_cap: StandardMaterial3D
+
+func _decal_mat(tex_path: String, rough := 0.9, spec := 0.3, tint := Color.WHITE) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = load(tex_path)
+	m.albedo_color = tint
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.roughness = rough
+	m.metallic_specular = spec
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+	m.render_priority = 2
+	return m
+
+func _add_decal(tex_path: String, pos: Vector3, rot_deg: Vector3, sz: Vector2, rough := 0.9, spec := 0.3, tint := Color.WHITE) -> void:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = sz
+	mi.mesh = q
+	mi.material_override = _decal_mat(tex_path, rough, spec, tint)
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+
+func _trim_run(is_x_wall: bool, face: float, a: float, b: float, dir: float, gaps: Array, with_dado := true) -> void:
+	# is_x_wall=true: la pared es plano X=face y recorre Z de a..b. dir=+1 mira hacia +X/+Z.
+	var segs: Array = [[a, b]]
+	for g in gaps:
+		var ns: Array = []
+		for s in segs:
+			if g + 0.78 <= s[0] or g - 0.78 >= s[1]:
+				ns.append(s)
+				continue
+			if g - 0.78 > s[0]:
+				ns.append([s[0], g - 0.78])
+			if g + 0.78 < s[1]:
+				ns.append([g + 0.78, s[1]])
+		segs = ns
+	var H := 3.2
+	for s in segs:
+		var len: float = s[1] - s[0]
+		var mid: float = (s[0] + s[1]) * 0.5
+		var layers := [
+			[0.05, 0.16, 0.08, _mat_trim],      # zócalo
+			[0.035, 0.98, 0.65, _mat_dado] if with_dado else null,
+			[0.07, 0.055, 1.17, _mat_cap] if with_dado else null,
+			[0.07, 0.12, H - 0.06, _mat_trim],   # moldura de techo
+		]
+		for L in layers:
+			if L == null:
+				continue
+			var th: float = L[0]
+			var off: float = face + dir * th * 0.5
+			var sz := Vector3(th, L[1], len) if is_x_wall else Vector3(len, L[1], th)
+			var p := Vector3(off, L[2], mid) if is_x_wall else Vector3(mid, L[2], off)
+			if L[1] > 0.9:
+				p.y = 0.16 + L[1] * 0.5
+			_add_box(p, sz, L[3], false)
+
+func _polish_environment() -> void:
+	_mat_trim = StandardMaterial3D.new()
+	_mat_trim.albedo_color = Color(0.10, 0.105, 0.095)
+	_mat_trim.roughness = 0.78
+	_mat_trim.metallic = 0.12
+	_mat_dado = _make_pbr_mat(
+		"res://assets/textures/wall_hospital_albedo.png",
+		"res://assets/textures/wall_hospital_normal.png",
+		"res://assets/textures/wall_hospital_roughness.png",
+		"res://assets/textures/wall_hospital_ao.png",
+		Color(0.46, 0.60, 0.50), 0.05, Vector3(0.9, 0.9, 0.9))
+	_mat_cap = StandardMaterial3D.new()
+	_mat_cap.albedo_color = Color(0.34, 0.33, 0.29)
+	_mat_cap.roughness = 0.6
+	_mat_cap.metallic = 0.25
+
+	# --- Pasillo principal ---
+	_trim_run(true, -2.175, -22.0, 12.0, 1.0, [0.0, -10.4])
+	_trim_run(true, 2.175, -22.0, 12.0, -1.0, [7.1, -10.0])
+	_trim_run(false, 12.0, -2.17, 2.17, -1.0, [], false)
+	# --- Lado interior de las paredes del pasillo (dentro de cada sala) ---
+	_trim_run(true, -2.425, -3.0, 3.0, -1.0, [0.0])
+	_trim_run(true, -2.425, -13.4, -7.4, -1.0, [-10.4])
+	_trim_run(true, 2.425, 4.1, 10.1, 1.0, [7.1])
+	_trim_run(true, 2.425, -13.0, -7.0, 1.0, [-10.0], false)
+	# --- Enfermería ---
+	_trim_run(true, 9.075, 4.1, 10.1, -1.0, [])
+	_trim_run(false, 4.125, 2.45, 9.1, 1.0, [])
+	_trim_run(false, 10.075, 2.45, 9.1, -1.0, [])
+	# --- Archivos ---
+	_trim_run(true, -9.175, -3.0, 3.0, 1.0, [])
+	_trim_run(false, -2.975, -9.2, -2.45, 1.0, [])
+	_trim_run(false, 2.975, -9.2, -2.45, -1.0, [])
+	# --- Habitación 407 ---
+	_trim_run(true, -9.175, -13.4, -7.4, 1.0, [])
+	_trim_run(false, -7.425, -9.2, -2.45, -1.0, [])
+	_trim_run(false, -13.375, -9.2, -2.45, 1.0, [])
+	# --- Aislamiento (sin azulejo, solo zócalo oxidado) ---
+	_trim_run(true, 9.675, -13.0, -7.0, -1.0, [], false)
+	_trim_run(false, -7.025, 2.45, 9.7, -1.0, [], false)
+	_trim_run(false, -12.975, 2.45, 9.7, 1.0, [], false)
+
+	# --- Charcos reflectantes (reflejan sondas y linterna) ---
+	var puddles := [
+		[Vector3(0.6, 0.006, -4.0), 1.5], [Vector3(-0.8, 0.006, 3.0), 1.2], [Vector3(0.9, 0.006, -14.0), 1.7],
+		[Vector3(-0.4, 0.006, -19.5), 1.4], [Vector3(6.0, 0.006, 8.2), 1.6], [Vector3(-5.0, 0.006, 1.4), 1.2],
+		[Vector3(6.5, 0.006, -10.5), 2.0], [Vector3(-6.0, 0.006, -9.0), 1.3], [Vector3(-0.3, 0.006, 9.0), 1.0],
+	]
+	for pd in puddles:
+		var sz: float = pd[1]
+		_add_decal("res://assets/textures/decal_puddle.png", pd[0], Vector3(-90, randf_range(0, 360), 0), Vector2(sz, sz * 0.8), 0.04, 1.0)
+	# --- Manchas de humedad en el techo y suelo ---
+	for sp in [Vector3(-0.5, 3.19, 5.0), Vector3(0.7, 3.19, -6.0), Vector3(0.0, 3.19, -16.0), Vector3(6.0, 3.19, 7.5), Vector3(-5.5, 3.19, -9.5), Vector3(-6.0, 3.19, 1.0)]:
+		_add_decal("res://assets/textures/decal_stain.png", sp, Vector3(90, randf_range(0, 360), 0), Vector2(2.4, 2.0))
+	for sp in [Vector3(-0.9, 0.007, 6.0), Vector3(1.0, 0.007, -1.0), Vector3(-0.5, 0.007, -8.0), Vector3(5.0, 0.007, 6.0), Vector3(-7.0, 0.007, -1.5)]:
+		_add_decal("res://assets/textures/decal_stain.png", sp, Vector3(-90, randf_range(0, 360), 0), Vector2(1.7, 1.5))
+	# --- Vetas de mugre en las paredes ---
+	for z in [8.5, 1.8, -5.0, -12.0, -18.0]:
+		_add_decal("res://assets/textures/decal_streaks.png", Vector3(-2.165, 1.9, z), Vector3(0, 90, 0), Vector2(1.8, 2.5))
+		_add_decal("res://assets/textures/decal_streaks.png", Vector3(2.165, 1.9, z - 1.3), Vector3(0, -90, 0), Vector2(1.6, 2.4))
+	# --- Sangre seca ---
+	_add_decal("res://assets/textures/decal_blood.png", Vector3(0.3, 0.008, -17.2), Vector3(-90, 20, 0), Vector2(1.6, 2.2), 0.35, 0.6)
+	_add_decal("res://assets/textures/decal_blood.png", Vector3(-6.2, 0.008, -10.8), Vector3(-90, 75, 0), Vector2(1.3, 1.6), 0.35, 0.6)
+	_add_decal("res://assets/textures/decal_blood.png", Vector3(9.665, 1.0, -9.6), Vector3(0, -90, 0), Vector2(1.5, 1.8), 0.4, 0.5)
+	# --- Papeles esparcidos ---
+	var paper_spots := [Vector3(0.4, 0.009, 7.6), Vector3(-0.7, 0.009, 6.8), Vector3(0.1, 0.009, 2.2), Vector3(-5.2, 0.009, 0.6), Vector3(-4.6, 0.009, -0.4), Vector3(5.5, 0.009, 6.4), Vector3(-7.0, 0.009, -11.6)]
+	for ps in paper_spots:
+		_add_decal("res://assets/textures/decal_paper.png", ps, Vector3(-90, randf_range(0, 360), 0), Vector2(0.24, 0.31), 0.85, 0.2)
+
+	# --- Carteles de sala (emisivos suaves) ---
+	var plates := [
+		["ENFERMERÍA", Vector3(2.15, 2.62, 7.1), -90.0],
+		["ARCHIVOS", Vector3(-2.15, 2.62, 0.0), 90.0],
+		["HAB. 407", Vector3(-2.15, 2.62, -10.4), 90.0],
+		["AISLAMIENTO", Vector3(2.15, 2.62, -10.0), -90.0],
+		["PABELLÓN ALPHA  →", Vector3(0.0, 2.7, -21.9), 0.0],
+	]
+	for pl in plates:
+		var lb := Label3D.new()
+		lb.text = pl[0]
+		lb.font_size = 56
+		lb.pixel_size = 0.0042
+		lb.modulate = Color(0.86, 0.80, 0.62)
+		lb.outline_modulate = Color(0.04, 0.04, 0.03)
+		lb.outline_size = 10
+		lb.shaded = false
+		lb.double_sided = false
+		lb.position = pl[1]
+		lb.rotation_degrees = Vector3(0, pl[2], 0)
+		add_child(lb)
+	# --- Cables colgantes en el techo del pasillo ---
+	for cz in [8.0, -1.0, -12.0]:
+		var cab := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.012
+		cm.bottom_radius = 0.012
+		cm.height = 4.0
+		cab.mesh = cm
+		cab.material_override = _mat_trim
+		cab.position = Vector3(-1.5, 3.0, cz)
+		cab.rotation_degrees = Vector3(90, 0, 8)
+		cab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(cab)

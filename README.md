@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.5.0.apk">
-    <img src="https://img.shields.io/badge/Descargar%20APK-v0.5.0-8b1e1b?style=for-the-badge&logo=android" alt="Descargar APK v0.5.0" />
+  <a href="https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.6.0.apk">
+    <img src="https://img.shields.io/badge/Descargar%20APK-v0.6.0-8b1e1b?style=for-the-badge&logo=android" alt="Descargar APK v0.6.0" />
   </a>
   <img src="https://img.shields.io/badge/Godot-4.8-478cbf?style=for-the-badge&logo=godotengine&logoColor=white" alt="Godot 4.8" />
   <img src="https://img.shields.io/badge/Blender-4.0-f5792a?style=for-the-badge&logo=blender&logoColor=white" alt="Blender 4.0" />
@@ -24,11 +24,11 @@
 
 Puedes descargar la versión compilada más reciente directamente desde GitHub:
 
-- **Última versión (`v0.5.0` — *Puertas Adentro*, sin redirección):** [`Alpha-v0.5.0.apk`](https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.5.0.apk) (Android `arm64-v8a`, orientación horizontal).
-- **Si tu navegador se congela al descargar:** abre la [página del archivo en GitHub](https://github.com/manuelalv/Alpha/blob/main/downloads/Alpha-v0.5.0.apk) y pulsa el icono de descarga (*Download raw file*), o ábrelo en **Chrome / Brave completo**.
-- Página del Release: [`v0.5.0`](https://github.com/manuelalv/Alpha/releases/tag/v0.5.0) · Historial en [CHANGELOG.md](CHANGELOG.md).
+- **Última versión (`v0.6.0` — *Hierro y Niebla*, sin redirección):** [`Alpha-v0.6.0.apk`](https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.6.0.apk) (Android `arm64-v8a`, orientación horizontal).
+- **Si tu navegador se congela al descargar:** abre la [página del archivo en GitHub](https://github.com/manuelalv/Alpha/blob/main/downloads/Alpha-v0.6.0.apk) y pulsa el icono de descarga (*Download raw file*), o ábrelo en **Chrome / Brave completo**.
+- Página del Release: [`v0.6.0`](https://github.com/manuelalv/Alpha/releases/tag/v0.6.0) · Historial en [CHANGELOG.md](CHANGELOG.md).
 
-> **Instalación en Android:** Descarga `Alpha-v0.5.0.apk`, ábrelo y permite la instalación de orígenes desconocidos si el sistema lo solicita.
+> **Instalación en Android:** Descarga `Alpha-v0.6.0.apk`, ábrelo y permite la instalación de orígenes desconocidos si el sistema lo solicita.
 
 ---
 
@@ -40,7 +40,15 @@ Puedes descargar la versión compilada más reciente directamente desde GitHub:
 
 ---
 
-## Novedades de `v0.5.0` (*Puertas Adentro*)
+## Novedades de `v0.6.0` (*Hierro y Niebla*)
+
+- **Casilleros corregidos:** la puerta ahora cuelga de su bisagra en el frente real del casillero y abre hacia afuera sin atravesar el marco.
+- **Efectos de sonido reales** descargados de [Mixkit](https://mixkit.co/free-sound-effects/) (licencia Mixkit gratuita) — créditos en [docs/AUDIO_CREDITS.md](docs/AUDIO_CREDITS.md).
+- **Entorno pulido:** zócalos, azulejo hospitalario con moldura, molduras de techo, charcos reflectantes, manchas de humedad, vetas de mugre, sangre seca, papeles, carteles de sala y cables.
+- **Inventario rehecho al estilo *Resident Evil 4 Remake*:** fondo ambiental con viñeta y grano, maletín metálico con asa y remaches, rejilla 7×4, iconos 3D renderizados de los modelos reales, menú contextual (Usar / Inspeccionar / Cerrar) y título + descripción bajo el maletín.
+- **Mateo Reyes rehecho:** un único cuerpo continuo (modificador *Skin* + *Subsurf*) sin piezas superpuestas, con materiales por zona (piel, cabello, chaqueta, jeans, botas, cinturón).
+
+<details><summary>Novedades de v0.5.0 (Puertas Adentro)</summary>
 
 - **Interiores explorables y puertas animadas reales:** 5 salas conectadas por puertas con bisagra (*Pasillo*, *Enfermería*, *Archivos*, *Habitación 407 de Clara* cerrada con llave y *Aislamiento*), con animación y sonido de forcejeo cuando están cerradas.
 - **Casilleros abribles y atascados:** 9 casilleros metálicos interactivos; los oxidados muestran la animación de tirón sin lograr abrirse, mientras que los desbloqueados giran revelando llaves escondidas en sus estantes.
@@ -48,6 +56,8 @@ Puedes descargar la versión compilada más reciente directamente desde GitHub:
 - **Mateo Reyes orgánico + Inventario 100% pantalla completa:** personaje esculpido en Blender con *Subdivision Surface* y pantalla de maletín/mapa a pantalla completa sin solapamientos en teléfonos 20:9.
 
 ---
+
+</details>
 
 ## Controles (Horizontal)
 

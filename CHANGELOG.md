@@ -2,6 +2,15 @@
 
 Todas las versiones compiladas del APK se publican en [GitHub Releases](https://github.com/manuelalv/Alpha/releases) y en la carpeta `downloads/`.
 
+## [v0.6.0] — 2026-12-23 (*Hierro y Niebla*)
+### Corregido
+- **Casilleros:** el pivote de la puerta estaba en la parte trasera del marco (eje Z invertido tras exportar a glTF) y la posición de interacción estaba al revés. Ahora la puerta cuelga del frente y se abre hacia afuera.
+- **Mateo duplicado/solapado:** se reemplazaron decenas de piezas superpuestas por un solo cuerpo continuo (Skin + Subsurf).
+### Añadido / Mejorado
+- **Audio real** de Mixkit (puerta, cerradura, casillero, golpe distante, estática de radio, drone ambiental, pasos, llave). Créditos en `docs/AUDIO_CREDITS.md`.
+- **Entorno:** zócalos, azulejo con moldura, techo con moldura, charcos reflectantes, manchas, vetas, sangre, papeles, carteles de sala, cables.
+- **Inventario estilo RE4 Remake:** maletín metálico dibujado con asa y remaches, rejilla 7×4, iconos 3D renderizados (`tools/render_item_icons.py`), menú contextual, fondo con viñeta y grano, Mateo sin panel.
+
 ## [v0.5.0] — 2026-12-23 (*Puertas Adentro*)
 ### Añadido
 - **Interiores explorables y puertas interactivas reales (`InteractiveDoor`):**

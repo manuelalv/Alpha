@@ -34,7 +34,7 @@ func _ready() -> void:
 
 	# Puerta montada en su bisagra izquierda frontal
 	_pivot = Node3D.new()
-	_pivot.position = Vector3(-0.26, 0, -0.25)
+	_pivot.position = Vector3(-0.26, 0, 0.256)
 	add_child(_pivot)
 
 	var door_sc: PackedScene = load("res://assets/models/locker_door.glb")
