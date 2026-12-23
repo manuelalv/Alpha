@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.4.0.apk">
-    <img src="https://img.shields.io/badge/Descargar%20APK-v0.4.0-8b1e1b?style=for-the-badge&logo=android" alt="Descargar APK v0.4.0" />
+  <a href="https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.5.0.apk">
+    <img src="https://img.shields.io/badge/Descargar%20APK-v0.5.0-8b1e1b?style=for-the-badge&logo=android" alt="Descargar APK v0.5.0" />
   </a>
   <img src="https://img.shields.io/badge/Godot-4.8-478cbf?style=for-the-badge&logo=godotengine&logoColor=white" alt="Godot 4.8" />
   <img src="https://img.shields.io/badge/Blender-4.0-f5792a?style=for-the-badge&logo=blender&logoColor=white" alt="Blender 4.0" />
@@ -24,11 +24,11 @@
 
 Puedes descargar la versión compilada más reciente directamente desde GitHub:
 
-- **Última versión (`v0.4.0` — *El Maletín y el Plano*, sin redirección):** [`Alpha-v0.4.0.apk`](https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.4.0.apk) (Android `arm64-v8a`, orientación horizontal).
-- **Si tu navegador se congela al descargar:** abre la [página del archivo en GitHub](https://github.com/manuelalv/Alpha/blob/main/downloads/Alpha-v0.4.0.apk) y pulsa el icono de descarga (*Download raw file*), o ábrelo en **Chrome / Brave completo**.
-- Página del Release: [`v0.4.0`](https://github.com/manuelalv/Alpha/releases/tag/v0.4.0) · Historial en [CHANGELOG.md](CHANGELOG.md) · Diseño gráfico y narrativa en [docs/NARRATIVE_AND_GRAPHICS_V0.3.md](docs/NARRATIVE_AND_GRAPHICS_V0.3.md).
+- **Última versión (`v0.5.0` — *Puertas Adentro*, sin redirección):** [`Alpha-v0.5.0.apk`](https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.5.0.apk) (Android `arm64-v8a`, orientación horizontal).
+- **Si tu navegador se congela al descargar:** abre la [página del archivo en GitHub](https://github.com/manuelalv/Alpha/blob/main/downloads/Alpha-v0.5.0.apk) y pulsa el icono de descarga (*Download raw file*), o ábrelo en **Chrome / Brave completo**.
+- Página del Release: [`v0.5.0`](https://github.com/manuelalv/Alpha/releases/tag/v0.5.0) · Historial en [CHANGELOG.md](CHANGELOG.md).
 
-> **Instalación en Android:** Descarga `Alpha-v0.4.0.apk`, ábrelo y permite la instalación de orígenes desconocidos si el sistema lo solicita.
+> **Instalación en Android:** Descarga `Alpha-v0.5.0.apk`, ábrelo y permite la instalación de orígenes desconocidos si el sistema lo solicita.
 
 ---
 
@@ -40,12 +40,12 @@ Puedes descargar la versión compilada más reciente directamente desde GitHub:
 
 ---
 
-## Novedades de `v0.4.0` (*El Maletín y el Plano*)
+## Novedades de `v0.5.0` (*Puertas Adentro*)
 
-- **Pausa directa al Inventario estilo *Resident Evil 4*:** al pulsar `❚❚` se abre el maletín táctico `6×4` junto al **diseño 3D interactivo de Mateo Reyes** (girable 360°), monitor ECG de pulso, pestaña de **Documentos** y **Gráficos** en vivo.
-- **Mapa arquitectónico del edificio estilo *Silent Hill 2*:** plano en papel del *Sanatorio Santa Clara — Pabellón Alpha (Planta 1)* con salas visitadas, anotaciones en bolígrafo rojo y flecha + cono de visión en tiempo real.
-- **Trazado de Rayos (Reflejos + Relieve POM):** nueva opción en Gráficos que activa *Parallax Occlusion Mapping* (ray-marching por píxel) sobre las texturas, `ReflectionProbe`s en los charcos/azulejos y rebote de luz indirecta.
-- **Llaves escondidas en el entorno:** ya no flotan a simple vista; debes seguir las pistas y registrar el fondo falso del **Casillero #02** (Archivos) y el **colchón rasgado de la camilla** (Ala Este).
+- **Interiores explorables y puertas animadas reales:** 5 salas conectadas por puertas con bisagra (*Pasillo*, *Enfermería*, *Archivos*, *Habitación 407 de Clara* cerrada con llave y *Aislamiento*), con animación y sonido de forcejeo cuando están cerradas.
+- **Casilleros abribles y atascados:** 9 casilleros metálicos interactivos; los oxidados muestran la animación de tirón sin lograr abrirse, mientras que los desbloqueados giran revelando llaves escondidas en sus estantes.
+- **Animación "Inspeccionar 3D" estilo *Resident Evil*:** examina cualquier objeto del maletín (o al encontrar llaves) con animación de entrada, giro 360° en 2 ejes, zoom y detalles ocultos en el reverso.
+- **Mateo Reyes orgánico + Inventario 100% pantalla completa:** personaje esculpido en Blender con *Subdivision Surface* y pantalla de maletín/mapa a pantalla completa sin solapamientos en teléfonos 20:9.
 
 ---
 

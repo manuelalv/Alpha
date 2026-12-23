@@ -1,17 +1,23 @@
 extends Node3D
 
-const TOTAL_KEYS := 2
-const TOTAL_CLUES := 4
+const TOTAL_MASTER_KEYS := 2
+const TOTAL_CLUES := 5
 
 var player: PlayerController
 var world_env: Environment
-var keys_collected: int = 0
-var has_key_archives: bool = false
-var has_key_isolation: bool = false
+var master_keys_collected: int = 0
+var owned_keys: Dictionary = {"key_407": false, "key_archives": false, "key_isolation": false}
+var doors_unlocked: Dictionary = {"room407": false}
 var clues_found: int = 0
 var clues_read: Dictionary = {}
 var collected_docs: Array[Dictionary] = []
-var visited_rooms: Dictionary = {"corridor": true, "archives": false, "isolation": false}
+var visited_rooms: Dictionary = {
+	"corridor": true,
+	"infirmary": false,
+	"archives": false,
+	"room407": false,
+	"isolation": false
+}
 var otherworld_triggered: bool = false
 
 var interactables: Array[Dictionary] = []
@@ -24,17 +30,18 @@ var ash_particles: CPUParticles3D
 var current_interactable: Dictionary = {}
 
 var is_paused: bool = false
+var is_inspecting: bool = false
+var _inspect_came_from_inventory: bool = false
 var is_ended: bool = false
 var note_open: bool = false
 var _temp_hint_timer: float = 0.0
 
-# Timers de terror psicológico sutil
 var drip_timer: float = 7.0
 var thud_timer: float = 22.0
 var siren_timer: float = 48.0
 var _time: float = 0.0
 
-# Materials PBR PC-grade + Height Maps (POM Ray-Marching)
+# Materials PBR PC-grade + Height Maps (POM)
 var mat_floor: StandardMaterial3D
 var mat_wall: StandardMaterial3D
 var mat_wall_rust: StandardMaterial3D
@@ -52,6 +59,7 @@ var audio_thud: AudioStreamPlayer
 var audio_drip: AudioStreamPlayer
 
 # UI
+var hud_gameplay: Control
 var overlay_mat: ShaderMaterial
 var obj_label: Label
 var sub_obj_label: Label
@@ -65,6 +73,7 @@ var note_panel: PanelContainer
 var note_title: Label
 var note_text: Label
 var inventory_menu: InventoryMenu
+var inspect_modal: InspectModal
 var victory_panel: PanelContainer
 var victory_body: Label
 var joystick: AlphaJoystick
@@ -85,7 +94,7 @@ func _ready() -> void:
 	if OS.get_name() != "Android":
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
-	_show_temporary_hint("Pabellón Alpha — Pulsa ❚❚ para abrir tu maletín y el mapa del edificio.", 5.5)
+	_show_temporary_hint("Pabellón Alpha — Explora las puertas interiores y registra los casilleros.", 5.5)
 
 func _make_pbr_mat(albedo_p: String, normal_p: String, rough_p: String, ao_p: String, tint: Color, metallic: float, tri_scale: Vector3) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -157,7 +166,7 @@ func _setup_environment() -> void:
 	world_env.fog_enabled = true
 	world_env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	world_env.fog_light_color = Color(0.21, 0.23, 0.22)
-	world_env.fog_density = 0.088
+	world_env.fog_density = 0.086
 	world_env.fog_sky_affect = 0.82
 
 	GraphicsSettings.apply_to_environment(world_env)
@@ -205,6 +214,46 @@ func _spawn_glb(path: String, pos: Vector3, rot_y_deg := 0.0, scl := Vector3.ONE
 		sb.add_child(cs)
 		inst.add_child(sb)
 	return inst
+
+func _spawn_door(pos: Vector3, rot_y_deg: float, label: String, locked := false, sealed := false, req_key := "", lock_msg := "", door_id := "") -> InteractiveDoor:
+	var d := InteractiveDoor.new()
+	d.position = pos
+	d.rotation_degrees = Vector3(0, rot_y_deg, 0)
+	d.door_label = label
+	d.is_locked = locked
+	d.permanently_sealed = sealed
+	d.required_key_id = req_key
+	if not lock_msg.is_empty():
+		d.locked_message = lock_msg
+	add_child(d)
+	interactables.append({
+		"type": "door",
+		"node": d,
+		"door_id": door_id,
+		"pos": pos + Vector3(0, 1.1, 0),
+		"prompt": d.get_prompt()
+	})
+	return d
+
+func _spawn_locker(pos: Vector3, rot_y_deg: float, label: String, jammed := false, hidden_item := "", empty_msg := "") -> InteractiveLocker:
+	var lk := InteractiveLocker.new()
+	lk.position = pos
+	lk.rotation_degrees = Vector3(0, rot_y_deg, 0)
+	lk.locker_label = label
+	lk.is_jammed = jammed
+	lk.hidden_item_id = hidden_item
+	if not empty_msg.is_empty():
+		lk.empty_message = empty_msg
+	add_child(lk)
+	# Posición de interacción ligeramente frente al casillero
+	var fwd := Vector3(sin(deg_to_rad(rot_y_deg)), 0, cos(deg_to_rad(rot_y_deg))) * -0.55
+	interactables.append({
+		"type": "locker",
+		"node": lk,
+		"pos": pos + fwd + Vector3(0, 1.1, 0),
+		"prompt": lk.get_prompt()
+	})
+	return lk
 
 func _add_flicker_light(pos: Vector3, color: Color, energy: float, light_range: float, flicker_strength: float) -> void:
 	var omni := OmniLight3D.new()
@@ -264,54 +313,150 @@ func _add_fog_card(pos: Vector3, sz: Vector2, alpha: float) -> void:
 	add_child(mi)
 	fog_cards.append(mi)
 
+func _build_wall_with_doorway(x_pos: float, z_start: float, z_end: float, door_z: float, mat: Material) -> void:
+	"""Construye una pared a lo largo del eje Z con un hueco real de 1.25m + dintel para una puerta abrible."""
+	var H := 3.2
+	var door_half := 0.62
+	var d_a := door_z - door_half
+	var d_b := door_z + door_half
+	if d_a > z_start + 0.05:
+		var len1 := d_a - z_start
+		_add_box(Vector3(x_pos, H * 0.5, z_start + len1 * 0.5), Vector3(0.25, H, len1), mat)
+	if z_end > d_b + 0.05:
+		var len2 := z_end - d_b
+		_add_box(Vector3(x_pos, H * 0.5, d_b + len2 * 0.5), Vector3(0.25, H, len2), mat)
+	# Dintel sobre la puerta (de 2.32m a 3.20m)
+	_add_box(Vector3(x_pos, 2.76, door_z), Vector3(0.25, 0.88, door_half * 2.0), mat)
+
 func _build_level() -> void:
 	var H := 3.2
-	# === Pasillo principal ===
-	_add_box(Vector3(0, -0.1, -5), Vector3(4.6, 0.2, 34.0), mat_floor)
-	_add_box(Vector3(0, H + 0.1, -5), Vector3(4.6, 0.2, 34.0), mat_ceiling, false)
+	# === 1. PASILLO CENTRAL (Z: -22.1 a +12.1, X: -2.3 a +2.3) ===
+	_add_box(Vector3(0, -0.1, -5), Vector3(4.6, 0.2, 34.4), mat_floor)
+	_add_box(Vector3(0, H + 0.1, -5), Vector3(4.6, 0.2, 34.4), mat_ceiling, false)
 	_add_box(Vector3(0, H * 0.5, 12.1), Vector3(4.6, H, 0.25), mat_wall)
 	_add_box(Vector3(0, H * 0.5, -22.1), Vector3(4.6, H, 0.25), mat_wall_rust)
 
-	_add_box(Vector3(-2.3, H * 0.5, 7.1), Vector3(0.25, H, 10.2), mat_wall)
-	_add_box(Vector3(-2.3, H * 0.5, -12.1), Vector3(0.25, H, 20.2), mat_wall)
-	_add_box(Vector3(2.3, H * 0.5, 2.1), Vector3(0.25, H, 20.2), mat_wall)
-	_add_box(Vector3(2.3, H * 0.5, -17.1), Vector3(0.25, H, 10.2), mat_wall)
+	# Pared Oeste del pasillo con DOS puertas reales:
+	#   - Archivos en Z = 0.0
+	#   - Habitación 407 (Cuarto de Clara) en Z = -10.4
+	_build_wall_with_doorway(-2.3, -22.1, -5.0, -10.4, mat_wall)
+	_build_wall_with_doorway(-2.3, -5.0, 12.1, 0.0, mat_wall)
 
-	# === Sala oeste: Archivos Clínicos ===
+	# Pared Este del pasillo con DOS puertas reales:
+	#   - Enfermería en Z = +7.1
+	#   - Ala de Aislamiento (Otherworld) en Z = -10.0
+	_build_wall_with_doorway(2.3, -22.1, -2.0, -10.0, mat_wall)
+	_build_wall_with_doorway(2.3, -2.0, 12.1, 7.1, mat_wall)
+
+	# === 2. SALA ESTE SUR: ENFERMERÍA (X: +2.3 a +9.2, Z: +4.0 a +10.2) ===
+	_add_box(Vector3(5.75, -0.1, 7.1), Vector3(7.1, 0.2, 6.4), mat_floor)
+	_add_box(Vector3(5.75, H + 0.1, 7.1), Vector3(7.1, 0.2, 6.4), mat_ceiling, false)
+	_add_box(Vector3(9.2, H * 0.5, 7.1), Vector3(0.25, H, 6.4), mat_wall)
+	_add_box(Vector3(5.75, H * 0.5, 10.2), Vector3(7.1, H, 0.25), mat_wall)
+	_add_box(Vector3(5.75, H * 0.5, 4.0), Vector3(7.1, H, 0.25), mat_wall)
+
+	# === 3. SALA OESTE CENTRO: ARCHIVOS CLÍNICOS (X: -9.3 a -2.3, Z: -3.1 a +3.1) ===
 	_add_box(Vector3(-5.8, -0.1, 0), Vector3(7.2, 0.2, 6.4), mat_floor)
 	_add_box(Vector3(-5.8, H + 0.1, 0), Vector3(7.2, 0.2, 6.4), mat_ceiling, false)
 	_add_box(Vector3(-9.3, H * 0.5, 0), Vector3(0.25, H, 6.4), mat_wall)
 	_add_box(Vector3(-5.8, H * 0.5, 3.1), Vector3(7.2, H, 0.25), mat_wall)
 	_add_box(Vector3(-5.8, H * 0.5, -3.1), Vector3(7.2, H, 0.25), mat_wall)
 
-	# === Sala este: Aislamiento "Otherworld" ===
+	# === 4. SALA OESTE NORTE: HABITACIÓN 407 — CUARTO DE CLARA (X: -9.3 a -2.3, Z: -13.5 a -7.3) ===
+	_add_box(Vector3(-5.8, -0.1, -10.4), Vector3(7.2, 0.2, 6.4), mat_floor)
+	_add_box(Vector3(-5.8, H + 0.1, -10.4), Vector3(7.2, 0.2, 6.4), mat_ceiling, false)
+	_add_box(Vector3(-9.3, H * 0.5, -10.4), Vector3(0.25, H, 6.4), mat_wall)
+	_add_box(Vector3(-5.8, H * 0.5, -7.3), Vector3(7.2, H, 0.25), mat_wall)
+	_add_box(Vector3(-5.8, H * 0.5, -13.5), Vector3(7.2, H, 0.25), mat_wall)
+
+	# === 5. SALA ESTE NORTE: AISLAMIENTO "OTHERWORLD" (X: +2.3 a +9.8, Z: -13.1 a -6.9) ===
 	_add_box(Vector3(6.05, -0.1, -10), Vector3(7.6, 0.2, 6.4), mat_wall_rust)
 	_add_box(Vector3(6.05, H + 0.1, -10), Vector3(7.6, 0.2, 6.4), mat_ceiling, false)
 	_add_box(Vector3(9.8, H * 0.5, -10), Vector3(0.25, H, 6.4), mat_wall_rust)
 	_add_box(Vector3(6.05, H * 0.5, -6.9), Vector3(7.6, H, 0.25), mat_wall_rust)
 	_add_box(Vector3(6.05, H * 0.5, -13.1), Vector3(7.6, H, 0.25), mat_wall_rust)
 
-	# === Sondas de reflejo + rebote indirecto (Trazado de Rayos simulado) ===
+	# === PUERTAS INTERACTIVAS REALES (se abren al interior o traquetean si están cerradas) ===
+	_spawn_door(Vector3(2.3, 0, 7.1), -90.0, "Puerta de Enfermería", false, false, "", "", "infirmary")
+	_spawn_door(Vector3(-2.3, 0, 0.0), 90.0, "Puerta de Archivos", false, false, "", "", "archives")
+	_spawn_door(Vector3(2.3, 0, -10.0), -90.0, "Puerta de Aislamiento", false, false, "", "", "isolation")
+	_spawn_door(
+		Vector3(-2.3, 0, -10.4), 90.0, "Habitación 407 (Clara)", true, false,
+		"key_407", "Cerrada con llave. Requiere la Llave de la Habitación 407 (busca en Enfermería).", "room407"
+	)
+	# Puerta de acceso sur (sellada permanentemente -> animación de forcejeo!)
+	_spawn_door(
+		Vector3(0, 0, 11.95), 0.0, "Acceso Sur", true, true,
+		"", "El cerrojo de acero se selló desde afuera. No puedes volver atrás.", "south_exit"
+	)
+
+	# === SONDAS DE REFLEJO + REBOTE INDIRECTO (RT SIMULADO) ===
 	_add_reflection_probe(Vector3(0, 1.6, -3.0), Vector3(5.4, 3.8, 34.0), Color(0.22, 0.25, 0.23))
 	_add_reflection_probe(Vector3(-5.8, 1.6, 0.0), Vector3(8.0, 3.8, 7.2), Color(0.20, 0.24, 0.22))
 	_add_reflection_probe(Vector3(6.0, 1.6, -10.0), Vector3(8.2, 3.8, 7.2), Color(0.32, 0.14, 0.10))
 
-	_add_bounce_light(Vector3(0, 0.45, 5.8), Color(0.55, 0.62, 0.50), 0.38, 6.5)
-	_add_bounce_light(Vector3(-6.2, 0.45, 0.0), Color(0.48, 0.56, 0.52), 0.34, 6.0)
+	_add_bounce_light(Vector3(0, 0.45, 5.8), Color(0.55, 0.62, 0.50), 0.36, 6.5)
+	_add_bounce_light(Vector3(6.0, 0.45, 7.1), Color(0.54, 0.64, 0.58), 0.34, 6.0)
+	_add_bounce_light(Vector3(-6.0, 0.45, -10.4), Color(0.56, 0.52, 0.44), 0.36, 6.2)
 	_add_bounce_light(Vector3(7.0, 0.45, -10.0), Color(0.78, 0.26, 0.14), 0.55, 7.0)
 
-	# === Relieve arquitectónico: pilastras, vigas y tuberías ===
-	for pz in [9.2, 3.0, -3.5, -13.0]:
+	# === RELIEVE ARQUITECTÓNICO ===
+	for pz in [9.4, 3.4, -3.5, -13.6]:
 		_spawn_glb("res://assets/models/wall_pillar.glb", Vector3(-2.12, 0, pz), 90.0)
 		_spawn_glb("res://assets/models/wall_pillar.glb", Vector3(2.12, 0, pz), -90.0)
 		_spawn_glb("res://assets/models/ceiling_beam.glb", Vector3(0, H - 0.14, pz), 0.0)
 
 	_spawn_glb("res://assets/models/wall_pipes.glb", Vector3(-2.14, 0, 7.6), 90.0)
-	_spawn_glb("res://assets/models/wall_pipes.glb", Vector3(-2.14, 0, -9.5), 90.0)
-	_spawn_glb("res://assets/models/wall_pipes.glb", Vector3(2.14, 0, 5.0), -90.0)
+	_spawn_glb("res://assets/models/wall_pipes.glb", Vector3(-2.14, 0, -5.8), 90.0)
+	_spawn_glb("res://assets/models/wall_pipes.glb", Vector3(2.14, 0, 1.5), -90.0)
 	_spawn_glb("res://assets/models/wall_pipes.glb", Vector3(2.14, 0, -15.5), -90.0)
 
-	# === Pista 1: Escritorio de Recepción ===
+	# === CASILLEROS INTERACTIVOS (algunos se abren, otros se atascan con animación de tirón!) ===
+	# Pasillo principal: 2 casilleros oxidados que NO logran abrirse (animación de forcejeo)
+	_spawn_locker(Vector3(-1.92, 0, 4.4), 90.0, "Casillero del Pasillo #1", true)
+	_spawn_locker(Vector3(-1.92, 0, 3.6), 90.0, "Casillero del Pasillo #2", true)
+
+	# ENFERMERÍA (Este Sur): 3 casilleros -> #E1 atascado, #E2 se abre y oculta la LLAVE 407, #E3 atascado!
+	_spawn_locker(Vector3(8.75, 0, 5.5), -90.0, "Casillero Enfermería #01", true)
+	_spawn_locker(Vector3(8.75, 0, 6.3), -90.0, "Casillero Enfermería #02", false, "key_407")
+	_spawn_locker(Vector3(8.75, 0, 7.1), -90.0, "Casillero Enfermería #03", true)
+	_spawn_glb("res://assets/models/hospital_gurney.glb", Vector3(5.6, 0, 9.2), 90.0, Vector3.ONE, Vector3(1.9, 1.0, 0.85))
+	var desk_inf := _spawn_glb("res://assets/models/wooden_desk.glb", Vector3(5.2, 0, 4.9), 0.0, Vector3.ONE, Vector3(1.4, 0.85, 0.85))
+	if desk_inf:
+		interactables.append({
+			"type": "note",
+			"id": "note_infirmary",
+			"read": false,
+			"node": desk_inf,
+			"pos": Vector3(5.2, 0.9, 5.2),
+			"prompt": "Leer Nota de Enfermería",
+			"title": "BITÁCORA DE ENFERMERÍA — TURNO NOCTURNO",
+			"text": "«La mayoría de los casilleros metálicos se soldaron por la humedad. Solo el casillero central de esta sala sigue abriendo.\n\nDejamos ahí la Llave de la Habitación 407 por si el hermano de la paciente Clara Reyes regresa a buscar sus pertenencias.»"
+		})
+
+	# ARCHIVOS (Oeste Centro): 3 casilleros -> #A1 atascado, #A2 se abre y oculta LLAVE MAESTRA DE ARCHIVOS, #A3 se abre vacío!
+	_spawn_locker(Vector3(-8.8, 0, -1.6), 90.0, "Casillero Archivos #01", true)
+	_spawn_locker(Vector3(-8.8, 0, -0.8), 90.0, "Casillero Archivos #02", false, "key_archives")
+	_spawn_locker(Vector3(-8.8, 0, 0.0), 90.0, "Casillero Archivos #03", false, "", "Casillero #03 vacío. En el interior alguien rayó: «El central no está trabado».")
+
+	# HABITACIÓN 407 — CUARTO DE CLARA (Oeste Norte, desbloqueado con Llave 407!)
+	_spawn_glb("res://assets/models/bedroom_bed.glb", Vector3(-7.6, 0, -11.6), 90.0, Vector3.ONE, Vector3(2.0, 0.9, 1.4))
+	var ns_407 := _spawn_glb("res://assets/models/nightstand.glb", Vector3(-8.4, 0, -9.2), 90.0, Vector3.ONE, Vector3(0.6, 0.7, 0.6))
+	_spawn_glb("res://assets/models/wheelchair.glb", Vector3(-4.8, 0, -12.2), 35.0, Vector3.ONE, Vector3(0.7, 1.0, 0.7))
+	anomaly_points.append(Vector3(-7.5, 1.0, -10.4))
+	if ns_407:
+		interactables.append({
+			"type": "note",
+			"id": "note_clara_diary",
+			"read": false,
+			"node": ns_407,
+			"pos": Vector3(-7.8, 0.9, -9.2),
+			"prompt": "Leer Diario de Clara (Cuarto 407)",
+			"title": "DIARIO DE CLARA REYES — 19 DE OCTUBRE",
+			"text": "«Mateo firmó mi traslado a Aislamiento pensando que así estaría a salvo... pero la niebla entró por las ventanas a las 03:17.\n\nAntes de que nos llevaran, escondí la segunda Llave Maestra debajo del colchón rasgado de la camilla en el Ala Este (Aislamiento). Si alguna vez entras a mi cuarto, Mateo, prométeme que abrirás la Reja Norte.»"
+		})
+
+	# === RECEPCIÓN + SILLA DE RUEDAS + ARCHIVOS + AISLAMIENTO ===
 	var desk_rec := _spawn_glb("res://assets/models/wooden_desk.glb", Vector3(-1.35, 0, 7.2), 90.0, Vector3.ONE, Vector3(0.85, 0.85, 1.4))
 	if desk_rec:
 		interactables.append({
@@ -322,10 +467,9 @@ func _build_level() -> void:
 			"pos": Vector3(-1.1, 0.9, 7.2),
 			"prompt": "Examinar Registro de Ingreso #407",
 			"title": "REGISTRO DE INGRESO — EXPEDIENTE #407",
-			"text": "Paciente: CLARA REYES — Edad: 19 años.\nFecha de ingreso: 19 de octubre, 03:17.\nResponsable que autoriza el traslado a Aislamiento: [tinta corrida... iniciales 'M. R.'].\n\nNota al margen:\n«La Reja Norte fue sellada con dos llaves maestras ocultas por seguridad: una fue escondida dentro de los casilleros de Archivos (Oeste) y la otra en el Ala de Aislamiento (Este). Usa tu mapa (❚❚) para orientarte.»"
+			"text": "Paciente: CLARA REYES — Habitación 407 (Ala Oeste Norte).\nResponsable que autoriza el ingreso: [iniciales 'M. R.'].\n\nNota al margen:\n«Todas las habitaciones tienen puertas pesadas. Revisa la Enfermería (Este Sur), los Archivos (Oeste) y abre el Cuarto 407 para encontrar las dos Llaves Maestras hacia la Reja Norte.»"
 		})
 
-	# === Pista 2: Silla de ruedas solitaria ===
 	var chair := _spawn_glb("res://assets/models/wheelchair.glb", Vector3(0.95, 0, -5.4), -135.0, Vector3.ONE, Vector3(0.7, 1.0, 0.7))
 	if chair:
 		anomaly_points.append(Vector3(0.95, 1.0, -5.4))
@@ -337,54 +481,9 @@ func _build_level() -> void:
 			"pos": Vector3(0.95, 0.9, -5.4),
 			"prompt": "Inspeccionar etiqueta en la silla de ruedas",
 			"title": "ETIQUETA RASGADA — HABITACIÓN 407",
-			"text": "Atada al descansabrazos oxidado hay una pulsera hospitalaria rota.\nEn el reverso alguien escribió con pulso tembloroso:\n\n«Prometiste volver al amanecer, Mateo. La niebla no se levantó nunca. Si no recuerdas por qué cerraste la puerta, el Pabellón te obligará a recordarlo.»"
+			"text": "Pulsera hospitalaria rota atada al descansabrazos:\n\n«Prometiste volver al amanecer, Mateo. La niebla no se levantó nunca.»"
 		})
 
-	# === Camillas hospitalarias (LLAVE #2 ESCONDIDA bajo el colchón rasgado de la camilla del Ala Este!) ===
-	_spawn_glb("res://assets/models/hospital_gurney.glb", Vector3(-1.62, 0, -13.8), 6.0, Vector3.ONE, Vector3(0.85, 1.0, 1.9))
-	var gurney_east := _spawn_glb("res://assets/models/hospital_gurney.glb", Vector3(5.6, 0, -7.8), 88.0, Vector3.ONE, Vector3(1.9, 1.0, 0.85))
-	if gurney_east:
-		interactables.append({
-			"type": "hidden_key_isolation",
-			"node": gurney_east,
-			"pos": Vector3(5.6, 0.9, -8.1),
-			"prompt": "Revisar colchón rasgado de la camilla",
-			"collected": false
-		})
-
-	# === Casilleros en pasillo + Sala de Archivos (LLAVE #1 ESCONDIDA en el fondo falso del Casillero #02!) ===
-	_spawn_glb("res://assets/models/rusty_locker.glb", Vector3(-1.92, 0, 4.4), 90.0, Vector3.ONE, Vector3(0.6, 2.0, 0.55))
-	_spawn_glb("res://assets/models/rusty_locker.glb", Vector3(-1.92, 0, 3.6), 90.0, Vector3.ONE, Vector3(0.6, 2.0, 0.55))
-	_spawn_glb("res://assets/models/rusty_locker.glb", Vector3(1.92, 0, 2.4), -90.0, Vector3.ONE, Vector3(0.6, 2.0, 0.55))
-	_spawn_glb("res://assets/models/rusty_locker.glb", Vector3(1.92, 0, 1.6), -90.0, Vector3.ONE, Vector3(0.6, 2.0, 0.55))
-
-	var lk1 := _spawn_glb("res://assets/models/rusty_locker.glb", Vector3(-8.8, 0, -1.6), 90.0, Vector3.ONE, Vector3(0.6, 2.0, 0.55))
-	var lk2 := _spawn_glb("res://assets/models/rusty_locker.glb", Vector3(-8.8, 0, -0.8), 90.0, Vector3.ONE, Vector3(0.6, 2.0, 0.55))
-	var lk3 := _spawn_glb("res://assets/models/rusty_locker.glb", Vector3(-8.8, 0, 0.0), 90.0, Vector3.ONE, Vector3(0.6, 2.0, 0.55))
-	if lk1:
-		interactables.append({
-			"type": "inspect",
-			"pos": Vector3(-8.2, 1.1, -1.6),
-			"prompt": "Revisar Casillero #01",
-			"message": "Casillero #01: solo batas manchadas de humedad y expedientes ilegibles."
-		})
-	if lk2:
-		interactables.append({
-			"type": "hidden_key_archives",
-			"node": lk2,
-			"pos": Vector3(-8.2, 1.1, -0.8),
-			"prompt": "Registrar Casillero #02",
-			"collected": false
-		})
-	if lk3:
-		interactables.append({
-			"type": "inspect",
-			"pos": Vector3(-8.2, 1.1, 0.0),
-			"prompt": "Revisar Casillero #03",
-			"message": "Casillero #03: en la puerta interior alguien rayó: «Fondo falso en el casillero central»."
-		})
-
-	# === Pista 3: Informe privado del Dr. Valdés (Archivos) ===
 	var desk_arch := _spawn_glb("res://assets/models/wooden_desk.glb", Vector3(-6.0, 0, 2.3), 180.0, Vector3.ONE, Vector3(1.4, 0.85, 0.85))
 	if desk_arch:
 		interactables.append({
@@ -395,19 +494,26 @@ func _build_level() -> void:
 			"pos": Vector3(-6.0, 0.9, 2.0),
 			"prompt": "Leer Informe Privado del Dr. Valdés",
 			"title": "INFORME CONFIDENCIAL — DR. VALDÉS",
-			"text": "«El cierre del Sanatorio Santa Clara no se debió a un incendio. Desde la noche del 19 de octubre, varios pacientes reportaron un silencio absoluto fuera de los muros y voces surgiendo de radios sin baterías.\n\nPor precaución oculté la Llave Maestra de Archivos en el fondo falso del casillero central (#02) al fondo de esta sala.»"
+			"text": "«Desde la noche del 19 de octubre, varias puertas y casilleros se han trabado solos por el óxido. Oculté la primera Llave Maestra dentro del Casillero #02 al fondo de Archivos.»"
 		})
 
-	# Puertas y barriles
-	_spawn_glb("res://assets/models/hospital_door.glb", Vector3(0, 0, 11.95), 0.0)
-	_spawn_glb("res://assets/models/hospital_door.glb", Vector3(-2.18, 0, -6.5), 90.0)
-	_spawn_glb("res://assets/models/hospital_door.glb", Vector3(2.18, 0, -3.2), -90.0)
+	# AISLAMIENTO (Este Norte — Otherworld): camilla ocultando Llave Maestra II + radio de Clara + casillero trabado
+	_spawn_glb("res://assets/models/hospital_gurney.glb", Vector3(-1.62, 0, -14.8), 6.0, Vector3.ONE, Vector3(0.85, 1.0, 1.9))
+	_spawn_locker(Vector3(9.35, 0, -12.0), -90.0, "Casillero Aislamiento", true)
+	var gurney_east := _spawn_glb("res://assets/models/hospital_gurney.glb", Vector3(5.6, 0, -7.8), 88.0, Vector3.ONE, Vector3(1.9, 1.0, 0.85))
+	if gurney_east:
+		interactables.append({
+			"type": "hidden_key_isolation",
+			"node": gurney_east,
+			"pos": Vector3(5.6, 0.9, -8.1),
+			"prompt": "Revisar colchón rasgado de la camilla",
+			"collected": false
+		})
 
 	_spawn_glb("res://assets/models/old_barrel.glb", Vector3(7.6, 0, -10.8), 0.0, Vector3.ONE, Vector3(0.65, 0.95, 0.65))
 	_spawn_glb("res://assets/models/old_barrel.glb", Vector3(8.5, 0, -8.3), 25.0, Vector3.ONE, Vector3(0.65, 0.95, 0.65))
 	_spawn_glb("res://assets/models/old_barrel.glb", Vector3(-4.2, 0, -2.3), 10.0, Vector3.ONE, Vector3(0.65, 0.95, 0.65))
 
-	# === Pista 4: Radio de Bolsillo en Ala Este (da la pista de la llave escondida bajo el colchón!) ===
 	anomaly_points.append(Vector3(7.6, 1.1, -10.8))
 	var radio_node := _spawn_glb("res://assets/models/pocket_radio.glb", Vector3(7.6, 0.93, -10.8), -120.0, Vector3(1.1, 1.1, 1.1))
 	if radio_node:
@@ -417,9 +523,9 @@ func _build_level() -> void:
 			"read": false,
 			"node": radio_node,
 			"pos": Vector3(7.6, 1.1, -10.8),
-			"prompt": "[Radio 88.7] Escuchar voz de Clara",
+			"prompt": "[Radio 88.7] Escuchar transmisión de Clara",
 			"title": "TRANSMISIÓN INTERCEPTADA — FRECUENCIA 88.7",
-			"text": "«...Mateo... no tengas miedo del silencio. Aquí nadie te persigue todavía... solo tu memoria.\n\nNo dejé la llave a la vista. La escondí debajo del colchón rasgado de la camilla en esta misma sala para que no pudieran quitármela. Tómala y cruza la Reja Norte...»"
+			"text": "«...Mateo... revisa mi cuarto primero si necesitas respuestas... y busca bajo el colchón rasgado de la camilla en esta sala. Cuando tengas ambas llaves maestras, cruza la Reja Norte...»"
 		})
 
 	# Reja Norte
@@ -434,22 +540,26 @@ func _build_level() -> void:
 		})
 	_spawn_glb("res://assets/models/chainlink_fence.glb", Vector3(9.45, 0, -10.0), 90.0, Vector3(1.8, 1.2, 1.0))
 
-	# Lámparas fluorescentes colgantes
+	# Lámparas fluorescentes en pasillo y habitaciones interiores
 	for z in [6.0, -2.0, -11.0, -17.5]:
 		_spawn_glb("res://assets/models/fluorescent_fixture.glb", Vector3(0, H - 0.14, z), 90.0)
+	_spawn_glb("res://assets/models/fluorescent_fixture.glb", Vector3(5.8, H - 0.14, 7.1), 0.0)
+	_spawn_glb("res://assets/models/fluorescent_fixture.glb", Vector3(-5.8, H - 0.14, -10.4), 0.0)
+
 	_add_flicker_light(Vector3(0, H - 0.48, 6.0), Color(0.84, 0.92, 0.76), 1.45, 9.2, 0.22)
 	_add_flicker_light(Vector3(0, H - 0.48, -2.0), Color(0.78, 0.88, 0.72), 1.12, 9.0, 0.65)
 	_add_flicker_light(Vector3(0, H - 0.48, -17.5), Color(0.95, 0.54, 0.28), 1.90, 9.5, 0.35)
+	_add_flicker_light(Vector3(5.8, H - 0.48, 7.1), Color(0.80, 0.90, 0.84), 1.35, 8.8, 0.30)
 	_add_flicker_light(Vector3(-6.2, H - 0.48, 0.0), Color(0.76, 0.84, 0.78), 1.25, 8.8, 0.38)
+	_add_flicker_light(Vector3(-5.8, H - 0.48, -10.4), Color(0.88, 0.78, 0.64), 1.25, 8.5, 0.45)
 	_add_flicker_light(Vector3(7.4, H - 0.48, -10.0), Color(0.96, 0.34, 0.16), 2.25, 10.0, 0.52)
 
-	# Capas suaves de niebla flotante
+	# Capas de niebla + ceniza
 	_add_fog_card(Vector3(0.0, 1.1, 1.5), Vector2(4.2, 2.2), 0.14)
 	_add_fog_card(Vector3(-0.3, 1.0, -7.2), Vector2(4.5, 2.4), 0.16)
 	_add_fog_card(Vector3(0.2, 1.1, -15.5), Vector2(4.6, 2.5), 0.18)
 	_add_fog_card(Vector3(6.2, 1.0, -10.0), Vector2(4.2, 2.2), 0.15)
 
-	# Ceniza flotante
 	ash_particles = CPUParticles3D.new()
 	ash_particles.position = Vector3(0, 2.2, -5.0)
 	ash_particles.amount = GraphicsSettings.get_particle_amount(85)
@@ -531,16 +641,23 @@ func _style_touch_btn(btn: Button, bg := Color(0.08, 0.09, 0.08, 0.56)) -> void:
 	btn.add_theme_font_size_override("font_size", 15)
 
 func _build_hud() -> void:
+	# Capa 10: HUD de gameplay (se oculta por completo al abrir Inventario o Inspección!)
 	var cl := CanvasLayer.new()
+	cl.layer = 10
 	add_child(cl)
 
 	var overlay := ColorRect.new()
-	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay_mat = ShaderMaterial.new()
 	overlay_mat.shader = load("res://shaders/horror_overlay.gdshader")
 	overlay.material = overlay_mat
 	cl.add_child(overlay)
+
+	hud_gameplay = Control.new()
+	hud_gameplay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud_gameplay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cl.add_child(hud_gameplay)
 
 	var dot := ColorRect.new()
 	dot.color = Color(0.92, 0.88, 0.78, 0.45)
@@ -548,21 +665,21 @@ func _build_hud() -> void:
 	dot.set_anchors_preset(Control.PRESET_CENTER)
 	dot.position = Vector2(-2, -2)
 	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cl.add_child(dot)
+	hud_gameplay.add_child(dot)
 
 	var top_left := VBoxContainer.new()
 	top_left.position = Vector2(24, 16)
 	top_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cl.add_child(top_left)
+	hud_gameplay.add_child(top_left)
 
 	obj_label = Label.new()
-	obj_label.text = "Llaves Maestras: 0 / %d" % TOTAL_KEYS
+	obj_label.text = "Llaves Maestras: 0 / %d" % TOTAL_MASTER_KEYS
 	obj_label.add_theme_font_size_override("font_size", 18)
 	obj_label.add_theme_color_override("font_color", Color(0.90, 0.86, 0.78, 0.92))
 	top_left.add_child(obj_label)
 
 	sub_obj_label = Label.new()
-	sub_obj_label.text = "Objetivo: Examina la recepción (#407)"
+	sub_obj_label.text = "Objetivo: Explora Enfermería y Archivos"
 	sub_obj_label.add_theme_font_size_override("font_size", 13)
 	sub_obj_label.add_theme_color_override("font_color", Color(0.76, 0.72, 0.64, 0.78))
 	top_left.add_child(sub_obj_label)
@@ -584,9 +701,8 @@ func _build_hud() -> void:
 	fps_label.add_theme_font_size_override("font_size", 14)
 	fps_label.add_theme_color_override("font_color", Color(0.78, 0.86, 0.72, 0.85))
 	fps_label.visible = GraphicsSettings.show_fps
-	cl.add_child(fps_label)
+	hud_gameplay.add_child(fps_label)
 
-	# Botón de Pausa -> abre directamente el Inventario estilo RE4
 	var pause_btn := Button.new()
 	pause_btn.text = "❚❚"
 	pause_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -596,7 +712,7 @@ func _build_hud() -> void:
 	pause_btn.offset_bottom = 60
 	_style_touch_btn(pause_btn)
 	pause_btn.pressed.connect(_toggle_inventory_pause)
-	cl.add_child(pause_btn)
+	hud_gameplay.add_child(pause_btn)
 
 	hint_label = Label.new()
 	hint_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
@@ -609,16 +725,15 @@ func _build_hud() -> void:
 	hint_label.add_theme_font_size_override("font_size", 16)
 	hint_label.add_theme_color_override("font_color", Color(0.94, 0.90, 0.80, 0.94))
 	hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cl.add_child(hint_label)
+	hud_gameplay.add_child(hint_label)
 
-	# Joystick virtual ergonómico
 	joystick = AlphaJoystick.new()
 	joystick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	joystick.offset_left = 104
 	joystick.offset_top = -204
 	joystick.offset_right = 264
 	joystick.offset_bottom = -44
-	cl.add_child(joystick)
+	hud_gameplay.add_child(joystick)
 	player.virtual_joystick = joystick
 
 	interact_btn = Button.new()
@@ -631,7 +746,7 @@ func _build_hud() -> void:
 	interact_btn.visible = false
 	_style_touch_btn(interact_btn, Color(0.36, 0.22, 0.10, 0.84))
 	interact_btn.pressed.connect(func(): player.trigger_interact())
-	cl.add_child(interact_btn)
+	hud_gameplay.add_child(interact_btn)
 
 	flashlight_btn = Button.new()
 	flashlight_btn.text = "LUZ: ON"
@@ -642,7 +757,7 @@ func _build_hud() -> void:
 	flashlight_btn.offset_bottom = -46
 	_style_touch_btn(flashlight_btn)
 	flashlight_btn.pressed.connect(func(): player.toggle_flashlight())
-	cl.add_child(flashlight_btn)
+	hud_gameplay.add_child(flashlight_btn)
 
 	sprint_btn = Button.new()
 	sprint_btn.text = "CORRER"
@@ -654,18 +769,18 @@ func _build_hud() -> void:
 	_style_touch_btn(sprint_btn)
 	sprint_btn.button_down.connect(func(): player.set_sprinting(true))
 	sprint_btn.button_up.connect(func(): player.set_sprinting(false))
-	cl.add_child(sprint_btn)
+	hud_gameplay.add_child(sprint_btn)
 
-	# Panel de documentos / lectura rápida
+	# Panel de documentos
 	note_panel = PanelContainer.new()
 	note_panel.visible = false
 	note_panel.set_anchors_preset(Control.PRESET_CENTER)
-	note_panel.offset_left = -305
-	note_panel.offset_top = -155
-	note_panel.offset_right = 305
-	note_panel.offset_bottom = 155
+	note_panel.offset_left = -310
+	note_panel.offset_top = -160
+	note_panel.offset_right = 310
+	note_panel.offset_bottom = 160
 	var nsb := StyleBoxFlat.new()
-	nsb.bg_color = Color(0.055, 0.06, 0.058, 0.95)
+	nsb.bg_color = Color(0.055, 0.06, 0.058, 0.96)
 	nsb.border_color = Color(0.70, 0.56, 0.36, 0.82)
 	nsb.set_border_width_all(2)
 	nsb.set_corner_radius_all(10)
@@ -695,7 +810,11 @@ func _build_hud() -> void:
 	close_note.pressed.connect(_close_note)
 	nv.add_child(close_note)
 
-	# === MENÚ DE PAUSA = INVENTARIO ESTILO RESIDENT EVIL 4 + MAPA SILENT HILL ===
+	# === CAPA 20: INVENTARIO PANTALLA COMPLETA (100% EDGE-TO-EDGE) ===
+	var cl_inv := CanvasLayer.new()
+	cl_inv.layer = 20
+	add_child(cl_inv)
+
 	inventory_menu = InventoryMenu.new()
 	inventory_menu.visible = false
 	inventory_menu.resumed.connect(_toggle_inventory_pause)
@@ -706,9 +825,20 @@ func _build_hud() -> void:
 		player.toggle_flashlight()
 		inventory_menu.refresh_inventory(_build_inventory_state())
 	)
-	cl.add_child(inventory_menu)
+	inventory_menu.inspect_item_requested.connect(_on_inspect_from_inventory)
+	cl_inv.add_child(inventory_menu)
 
-	# Panel de Victoria (Fin de Capítulo 1)
+	# === CAPA 30: VISOR 3D DE INSPECCIÓN ESTILO RESIDENT EVIL ===
+	var cl_insp := CanvasLayer.new()
+	cl_insp.layer = 30
+	add_child(cl_insp)
+
+	inspect_modal = InspectModal.new()
+	inspect_modal.visible = false
+	inspect_modal.closed.connect(_on_inspect_closed)
+	cl_insp.add_child(inspect_modal)
+
+	# Panel de Victoria
 	victory_panel = PanelContainer.new()
 	victory_panel.visible = false
 	victory_panel.set_anchors_preset(Control.PRESET_CENTER)
@@ -723,7 +853,7 @@ func _build_hud() -> void:
 	vsb.set_corner_radius_all(12)
 	vsb.set_content_margin_all(22)
 	victory_panel.add_theme_stylebox_override("panel", vsb)
-	cl.add_child(victory_panel)
+	cl_inv.add_child(victory_panel)
 
 	var vv := VBoxContainer.new()
 	vv.add_theme_constant_override("separation", 12)
@@ -764,8 +894,8 @@ func _build_inventory_state() -> Dictionary:
 	return {
 		"otherworld": otherworld_triggered,
 		"flashlight_on": player.flashlight_on,
-		"key_archives": has_key_archives,
-		"key_isolation": has_key_isolation,
+		"owned_keys": owned_keys,
+		"doors_unlocked": doors_unlocked,
 		"documents": collected_docs,
 		"player_pos": player.global_position,
 		"player_yaw": player.yaw,
@@ -802,7 +932,10 @@ func _on_flashlight_toggled(is_on: bool) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode in [KEY_ESCAPE, KEY_TAB, KEY_I]:
-			if note_open:
+			if is_inspecting:
+				inspect_modal.visible = false
+				_on_inspect_closed()
+			elif note_open:
 				_close_note()
 			elif not is_ended:
 				_toggle_inventory_pause()
@@ -816,15 +949,19 @@ func _trigger_otherworld_shift() -> void:
 		audio_siren.play()
 	var tw := create_tween()
 	tw.tween_property(world_env, "fog_light_color", Color(0.24, 0.13, 0.11), 3.0)
-	tw.parallel().tween_property(world_env, "fog_density", 0.112, 3.0)
+	tw.parallel().tween_property(world_env, "fog_density", 0.110, 3.0)
 	sub_obj_label.text = "Objetivo: Cruza la Reja Norte hacia el patio"
-	_show_temporary_hint("La sirena vuelve a sonar... lleva ambas llaves a la Reja Norte.", 5.0)
+	_show_temporary_hint("La sirena vuelve a sonar... lleva ambas llaves maestras a la Reja Norte.", 5.0)
 
 func _update_visited_rooms() -> void:
 	var px := player.global_position.x
 	var pz := player.global_position.z
-	if px < -2.4 and pz > -3.2 and pz < 3.2:
+	if px > 2.4 and pz > 4.0 and pz < 10.2:
+		visited_rooms["infirmary"] = true
+	elif px < -2.4 and pz > -3.2 and pz < 3.2:
 		visited_rooms["archives"] = true
+	elif px < -2.4 and pz < -7.2 and pz > -13.6:
+		visited_rooms["room407"] = true
 	elif px > 2.4 and pz < -6.8 and pz > -13.2:
 		visited_rooms["isolation"] = true
 
@@ -845,7 +982,7 @@ func _process(delta: float) -> void:
 	for i in range(fog_cards.size()):
 		fog_cards[i].position.x += sin(_time * 0.3 + i * 1.4) * 0.06 * delta
 
-	if is_paused or is_ended:
+	if is_paused or is_inspecting or is_ended:
 		return
 
 	_update_visited_rooms()
@@ -895,9 +1032,9 @@ func _process(delta: float) -> void:
 		radio_badge.text = "● RADIO 88.7: SILENCIO"
 		radio_badge.add_theme_color_override("font_color", Color(0.68, 0.72, 0.66, 0.75))
 
-	# Detección limpia de interactuables (corrige el texto pegado!)
+	# Detección de interactuable más cercano
 	current_interactable = {}
-	var best_d := 2.45
+	var best_d := 2.35
 	for it in interactables:
 		if it.get("collected", false):
 			continue
@@ -907,9 +1044,13 @@ func _process(delta: float) -> void:
 			current_interactable = it
 
 	if not current_interactable.is_empty():
-		var prompt: String = current_interactable["prompt"]
-		if current_interactable["type"] == "gate":
-			prompt = "Abrir Reja Norte (%d/%d llaves)" % [keys_collected, TOTAL_KEYS]
+		var prompt: String = current_interactable.get("prompt", "")
+		if current_interactable["type"] == "door":
+			prompt = (current_interactable["node"] as InteractiveDoor).get_prompt()
+		elif current_interactable["type"] == "locker":
+			prompt = (current_interactable["node"] as InteractiveLocker).get_prompt()
+		elif current_interactable["type"] == "gate":
+			prompt = "Abrir Reja Norte (%d/%d llaves)" % [master_keys_collected, TOTAL_MASTER_KEYS]
 		hint_label.text = prompt
 		interact_btn.visible = true
 	else:
@@ -917,41 +1058,107 @@ func _process(delta: float) -> void:
 		if _temp_hint_timer <= 0.0:
 			hint_label.text = ""
 
+func _open_3d_inspect(title: String, desc: String, model_path: String, model_scale: float, secret: String, from_inventory: bool) -> void:
+	is_inspecting = true
+	_inspect_came_from_inventory = from_inventory
+	hud_gameplay.visible = false
+	inventory_menu.visible = false
+	player.set_look_enabled(false)
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	inspect_modal.open_item(title, desc, model_path, model_scale, secret)
+
+func _on_inspect_from_inventory(item: Dictionary) -> void:
+	_open_3d_inspect(
+		item.get("name", "Objeto"),
+		item.get("desc", ""),
+		item.get("model", "res://assets/models/key_item.glb"),
+		float(item.get("scale", 1.1)),
+		item.get("secret", ""),
+		true
+	)
+
+func _on_inspect_closed() -> void:
+	is_inspecting = false
+	if _inspect_came_from_inventory:
+		inventory_menu.visible = true
+		inventory_menu.refresh_inventory(_build_inventory_state())
+	else:
+		hud_gameplay.visible = true
+		player.set_look_enabled(true)
+		if OS.get_name() != "Android":
+			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+func _grant_key_with_inspect(key_id: String) -> void:
+	if owned_keys.get(key_id, false):
+		return
+	owned_keys[key_id] = true
+	if audio_pickup.stream:
+		audio_pickup.play()
+
+	match key_id:
+		"key_407":
+			sub_obj_label.text = "Objetivo: Abre la Habitación 407 (Ala Oeste Norte)"
+			_open_3d_inspect(
+				"Llave Habitación 407",
+				"Una llave hospitalaria fría con una etiqueta metálica. Gírala para examinarla.",
+				"res://assets/models/key_item.glb", 1.25,
+				"Grabado en la etiqueta: 'CUARTO 407 — CLARA REYES (ALA OESTE NORTE)'.",
+				false
+			)
+		"key_archives":
+			master_keys_collected += 1
+			obj_label.text = "Llaves Maestras: %d / %d" % [master_keys_collected, TOTAL_MASTER_KEYS]
+			if master_keys_collected >= TOTAL_MASTER_KEYS:
+				_trigger_otherworld_shift()
+			_open_3d_inspect(
+				"Llave Maestra — Archivos",
+				"Primera llave maestra de latón viejo. Oculta en el Casillero #02.",
+				"res://assets/models/key_item.glb", 1.25,
+				"Muesca en el reverso: 'REJA NORTE — CANDADO I'.",
+				false
+			)
+		"key_isolation":
+			master_keys_collected += 1
+			obj_label.text = "Llaves Maestras: %d / %d" % [master_keys_collected, TOTAL_MASTER_KEYS]
+			if master_keys_collected >= TOTAL_MASTER_KEYS:
+				_trigger_otherworld_shift()
+			_open_3d_inspect(
+				"Llave Maestra — Aislamiento",
+				"Segunda llave maestra cubierta de óxido oscuro, escondida bajo el colchón de la camilla.",
+				"res://assets/models/key_item.glb", 1.25,
+				"Grabado oxidado: 'REJA NORTE — CANDADO II'.",
+				false
+			)
+
 func _on_interact_pressed() -> void:
 	if note_open:
 		_close_note()
 		return
-	if is_paused or is_ended or current_interactable.is_empty():
+	if is_paused or is_inspecting or is_ended or current_interactable.is_empty():
 		return
 
 	var it := current_interactable
 	match it["type"]:
-		"inspect":
-			_show_temporary_hint(it["message"], 4.2)
-		"hidden_key_archives":
-			it["collected"] = true
-			has_key_archives = true
-			keys_collected += 1
-			obj_label.text = "Llaves Maestras: %d / %d" % [keys_collected, TOTAL_KEYS]
-			if audio_pickup.stream:
-				audio_pickup.play()
-			if keys_collected >= TOTAL_KEYS:
-				_trigger_otherworld_shift()
-			else:
-				sub_obj_label.text = "Objetivo: Registra el Ala de Aislamiento (Este)"
-				_show_temporary_hint("¡Encontraste la Llave de Archivos oculta en el fondo falso! (Guardada en el maletín)", 4.8)
+		"door":
+			var d: InteractiveDoor = it["node"]
+			var msg := d.interact(owned_keys)
+			if not d.is_locked and it.get("door_id", "") == "room407":
+				doors_unlocked["room407"] = true
+			if not msg.is_empty():
+				_show_temporary_hint(msg, 4.0)
+		"locker":
+			var lk: InteractiveLocker = it["node"]
+			var res := lk.interact()
+			if res["action"] == "take_item":
+				_grant_key_with_inspect(res["item_id"])
+			elif not res["message"].is_empty():
+				_show_temporary_hint(res["message"], 3.8)
 		"hidden_key_isolation":
+			if not clues_read.get("note_clara_diary", false) and not clues_read.get("note_radio", false):
+				_show_temporary_hint("Un colchón viejo y manchado... quizá alguna pista indique si esconde algo.", 3.8)
+				return
 			it["collected"] = true
-			has_key_isolation = true
-			keys_collected += 1
-			obj_label.text = "Llaves Maestras: %d / %d" % [keys_collected, TOTAL_KEYS]
-			if audio_pickup.stream:
-				audio_pickup.play()
-			if keys_collected >= TOTAL_KEYS:
-				_trigger_otherworld_shift()
-			else:
-				sub_obj_label.text = "Objetivo: Busca la llave oculta en Archivos (Oeste)"
-				_show_temporary_hint("¡Sacaste la Llave de Aislamiento de debajo del colchón! (Guardada en el maletín)", 4.8)
+			_grant_key_with_inspect("key_isolation")
 		"note":
 			var nid: String = it.get("id", "")
 			if not it.get("read", false):
@@ -959,8 +1166,6 @@ func _on_interact_pressed() -> void:
 				clues_found += 1
 				clues_read[nid] = true
 				collected_docs.append({"title": it.get("title", "DOCUMENTO"), "text": it["text"]})
-				if nid == "note_reception" and keys_collected == 0:
-					sub_obj_label.text = "Objetivo: Busca llaves ocultas (Archivos / Aislamiento)"
 			note_open = true
 			note_title.text = it.get("title", "DOCUMENTO")
 			note_text.text = it["text"]
@@ -968,15 +1173,15 @@ func _on_interact_pressed() -> void:
 			player.set_look_enabled(false)
 			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 		"gate":
-			if keys_collected >= TOTAL_KEYS:
+			if master_keys_collected >= TOTAL_MASTER_KEYS:
 				_on_victory()
 			else:
-				_show_temporary_hint("Sellada con dos candados oxidados. Faltan llaves maestras.", 3.0)
+				_show_temporary_hint("Sellada con dos candados oxidados. Faltan llaves maestras.", 3.2)
 
 func _close_note() -> void:
 	note_open = false
 	note_panel.visible = false
-	if not is_paused and not is_ended:
+	if not is_paused and not is_inspecting and not is_ended:
 		player.set_look_enabled(true)
 		if OS.get_name() != "Android":
 			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
@@ -984,6 +1189,7 @@ func _close_note() -> void:
 func _toggle_inventory_pause() -> void:
 	is_paused = not is_paused
 	player.set_look_enabled(not is_paused)
+	hud_gameplay.visible = not is_paused
 	if is_paused:
 		inventory_menu.open_on_inventory(_build_inventory_state())
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
@@ -994,10 +1200,11 @@ func _toggle_inventory_pause() -> void:
 
 func _on_victory() -> void:
 	is_ended = true
+	hud_gameplay.visible = false
 	player.set_look_enabled(false)
 	audio_static.volume_db = -60.0
 	if audio_pickup.stream:
 		audio_pickup.play()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	victory_body.text = "Los candados ceden con un chirrido seco.\nAl cruzar la Reja Norte, el cielo del Patio de Ceniza está cubierto por una niebla inmóvil.\n\nEn el bolsillo, tu radio vuelve a encenderse sola...\nPistas archivadas: %d / %d · Próximamente: Capítulo 2 — El Patio de Ceniza." % [clues_found, TOTAL_CLUES]
+	victory_body.text = "Los candados ceden con un chirrido seco.\nAl cruzar la Reja Norte, el cielo del Patio de Ceniza está cubierto por una niebla inmóvil.\n\nEn el bolsillo, tu radio vuelve a encenderse sola...\nDocumentos archivados: %d / %d · Próximamente: Capítulo 2 — El Patio de Ceniza." % [clues_found, TOTAL_CLUES]
 	victory_panel.visible = true
