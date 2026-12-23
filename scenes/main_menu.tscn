@@ -6,9 +6,10 @@
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_grain"]
 shader = ExtResource("3")
-shader_parameter/grain_amount = 0.06
+shader_parameter/grain_amount = 0.055
 shader_parameter/vignette_strength = 0.85
 shader_parameter/danger_pulse = 0.0
+shader_parameter/chromatic_amount = 0.0018
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -37,7 +38,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.05, 0.055, 0.052, 0.58)
+color = Color(0.04, 0.045, 0.042, 0.54)
 
 [node name="GrainOverlay" type="ColorRect" parent="."]
 material = SubResource("ShaderMaterial_grain")
@@ -59,34 +60,35 @@ grow_vertical = 2
 
 [node name="VBox" type="VBoxContainer" parent="CenterPanel"]
 layout_mode = 2
-theme_override_constants/separation = 18
+theme_override_constants/separation = 16
 alignment = 1
 
 [node name="Title" type="Label" parent="CenterPanel/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.92, 0.88, 0.80, 1)
-theme_override_font_sizes/font_size = 76
+theme_override_colors/font_color = Color(0.93, 0.89, 0.81, 1)
+theme_override_font_sizes/font_size = 84
 text = "ALPHA"
 horizontal_alignment = 1
 
-[node name="Subtitle" type="Label" parent="CenterPanel/VBox"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.76, 0.72, 0.64, 0.9)
-theme_override_font_sizes/font_size = 19
-text = "SECTOR 01 — SURVIVAL HORROR"
-horizontal_alignment = 1
-
 [node name="Spacer" type="Control" parent="CenterPanel/VBox"]
-custom_minimum_size = Vector2(0, 16)
+custom_minimum_size = Vector2(0, 14)
 layout_mode = 2
 
 [node name="PlayButton" type="Button" parent="CenterPanel/VBox"]
-custom_minimum_size = Vector2(220, 56)
+custom_minimum_size = Vector2(240, 52)
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_colors/font_color = Color(0.94, 0.90, 0.82, 1)
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 22
 text = "JUGAR"
+
+[node name="GraphicsButton" type="Button" parent="CenterPanel/VBox"]
+custom_minimum_size = Vector2(240, 46)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.86, 0.82, 0.74, 0.95)
+theme_override_font_sizes/font_size = 18
+text = "GRÁFICOS"
 
 [node name="BottomBar" type="HBoxContainer" parent="."]
 layout_mode = 1
@@ -105,4 +107,4 @@ grow_vertical = 0
 layout_mode = 2
 theme_override_colors/font_color = Color(0.78, 0.75, 0.68, 0.82)
 theme_override_font_sizes/font_size = 15
-text = "v0.1.0"
+text = "v0.3.0"

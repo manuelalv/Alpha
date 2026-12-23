@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.2.0.apk">
-    <img src="https://img.shields.io/badge/Descargar%20APK-v0.2.0-8b1e1b?style=for-the-badge&logo=android" alt="Descargar APK v0.2.0" />
+  <a href="https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.3.0.apk">
+    <img src="https://img.shields.io/badge/Descargar%20APK-v0.3.0-8b1e1b?style=for-the-badge&logo=android" alt="Descargar APK v0.3.0" />
   </a>
   <img src="https://img.shields.io/badge/Godot-4.8-478cbf?style=for-the-badge&logo=godotengine&logoColor=white" alt="Godot 4.8" />
   <img src="https://img.shields.io/badge/Blender-4.0-f5792a?style=for-the-badge&logo=blender&logoColor=white" alt="Blender 4.0" />
@@ -24,11 +24,11 @@
 
 Puedes descargar la versión compilada más reciente directamente desde GitHub:
 
-- **Última versión (`v0.2.0` — *Ecos de Santa Clara*, sin redirección):** [`Alpha-v0.2.0.apk`](https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.2.0.apk) (Android `arm64-v8a`, orientación horizontal).
-- **Si tu navegador se congela al descargar:** abre la [página del archivo en GitHub](https://github.com/manuelalv/Alpha/blob/main/downloads/Alpha-v0.2.0.apk) y pulsa el icono de descarga (*Download raw file*), o ábrelo en **Chrome / Brave completo**.
-- Página del Release: [`v0.2.0`](https://github.com/manuelalv/Alpha/releases/tag/v0.2.0) · Historial completo en [CHANGELOG.md](CHANGELOG.md) · Plan de assets e historia en [docs/ASSET_AND_STORY_PLAN.md](docs/ASSET_AND_STORY_PLAN.md).
+- **Última versión (`v0.3.0` — *Silencio en la Niebla*, sin redirección):** [`Alpha-v0.3.0.apk`](https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.3.0.apk) (Android `arm64-v8a`, orientación horizontal).
+- **Si tu navegador se congela al descargar:** abre la [página del archivo en GitHub](https://github.com/manuelalv/Alpha/blob/main/downloads/Alpha-v0.3.0.apk) y pulsa el icono de descarga (*Download raw file*), o ábrelo en **Chrome / Brave completo**.
+- Página del Release: [`v0.3.0`](https://github.com/manuelalv/Alpha/releases/tag/v0.3.0) · Historial en [CHANGELOG.md](CHANGELOG.md) · Diseño gráfico y narrativa en [docs/NARRATIVE_AND_GRAPHICS_V0.3.md](docs/NARRATIVE_AND_GRAPHICS_V0.3.md).
 
-> **Instalación en Android:** Descarga `Alpha-v0.2.0.apk`, ábrelo y permite la instalación de orígenes desconocidos si el sistema lo solicita.
+> **Instalación en Android:** Descarga `Alpha-v0.3.0.apk`, ábrelo y permite la instalación de orígenes desconocidos si el sistema lo solicita.
 
 ---
 
@@ -40,12 +40,12 @@ Puedes descargar la versión compilada más reciente directamente desde GitHub:
 
 ---
 
-## Novedades de `v0.2.0` (*Ecos de Santa Clara*)
+## Novedades de `v0.3.0` (*Silencio en la Niebla*)
 
-- **Historia narrativa coherente:** juega como **Mateo Reyes** buscando a su hermana **Clara (Expediente #407)** en el clausurado *Sanatorio Santa Clara*, con **prólogo interactivo**, 3 documentos/transmisiones encontrables y cambio de atmósfera con sirena al recoger la 2.ª llave.
-- **Pantallas de carga animadas estilo *Silent Hill*:** sello clínico/oculto giratorio, onda de estática viva, ceniza flotante, citas psicológicas y carga asíncrona entre escenas.
-- **Texturas PBR + 12 modelos 3D de Blender 4.0:** paredes con azulejos hospitalarios y yeso descascarado, baldosas agrietadas, rejilla oxidada *Otherworld*, además de **silla de ruedas**, **camillas**, **escritorios con expedientes**, **tuberías de pared** y todos los props previos rediseñados.
-- **Controles táctiles mejorados:** joystick virtual desplazado hacia la derecha para mayor comodidad en pantallas panorámicas (20:9).
+- **Cinemática inicial 3D en tiempo real:** Mateo despierta en su cama ante el silencio absoluto y la niebla tras la ventana, encuentra el reloj detenido a las `03:17` y el sobre `#407` antes de cruzar al *Pabellón Alpha*.
+- **Terror psicológico puro (sin monstruo inicial):** se eliminó la entidad prematura del pasillo para construir una atmósfera lenta y opresiva estilo *Silent Hill 2*, con 4 pistas narrativas, goteras, golpes metálicos lejanos e interferencia de radio en anomalías de memoria.
+- **Opciones de Gráficos completas (Menú Principal + Pausa):** presets `BAJO` / `MEDIO` / `ALTO` / `ULTRA (PC)`, escala 3D, sombras dinámicas, `MSAA 2x/4x`, `Bloom`, post-procesado, densidad de niebla y contador de FPS.
+- **Pulido gráfico estilo PC:** PBR de 4 mapas a 1024 px (`Albedo + Normal + Roughness + AO`) con charcos húmedos reflectantes, linterna suave de doble cono + haz volumétrico, Tonemapping ACES, pilastras, vigas de techo y planos de niebla flotante.
 
 ---
 

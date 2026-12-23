@@ -2,23 +2,23 @@
 
 Todas las versiones compiladas del APK se publican en [GitHub Releases](https://github.com/manuelalv/Alpha/releases) y en la carpeta `downloads/`.
 
-## [v0.2.0] — 2026-12-23 (*Ecos de Santa Clara*)
+## [v0.3.0] — 2026-12-23 (*Silencio en la Niebla*)
 ### Añadido
-- **Historia narrativa coherente (*Sanatorio Santa Clara — Pabellón Alpha*):**
-  - Prólogo interactivo omitible (`scenes/prologue.tscn`) que presenta a **Mateo Reyes**, la desaparición de su hermana **Clara (Expediente #407)** y la grabación en la frecuencia `88.7`.
-  - **3 pistas/documentos narrativos** distribuidos con sentido: *Registro de Ingreso #407* (Recepción), *Informe del Dr. Valdés* (Archivos) y *Transmisión de Clara* (Radio de bolsillo en Aislamiento).
-  - **Evento de sirena *Otherworld*:** al recoger la segunda llave, la sirena resuena, la niebla se torna rojiza-ceniza más densa y **El Vigía** aumenta su rango de persecución.
-- **Pantallas de carga animadas estilo *Silent Hill* (`scenes/loading_screen.tscn` + `SceneLoader`):**
-  - Emblema giratorio clínico/oculto, onda de estática en tiempo real, ceniza flotante, grano de película, citas psicológicas y carga asíncrona con `ResourceLoader.load_threaded_request`.
-- **Plan de mejora de assets + texturas PBR (`tools/generate_textures.py` + `docs/ASSET_AND_STORY_PLAN.md`):**
-  - **10 texturas PBR** (Albedo + Normal Maps) para paredes de azulejo/yeso descascarado, baldosas agrietadas, concreto húmedo, rejilla *Otherworld* y metal oxidado.
-  - **8 modelos de Blender 4.0 rediseñados** con mayor detalle y texturas embebidas (casillero entreabierto, reja romboidal con alambre de púas y candado, radio transistor 80s, puerta con kickplate y ventanilla, *El Vigía* vendado con abrazadera metálica).
-  - **4 nuevos props 3D de Blender 4.0:** `wheelchair.glb` (silla de ruedas), `hospital_gurney.glb` (camilla médica), `wooden_desk.glb` (escritorio con expedientes) y `wall_pipes.glb` (tuberías oxidadas).
-### Mejorado
-- **Joystick virtual desplazado hacia la derecha** (`offset_left = 104`) para una ergonomía mucho más cómoda en teléfonos panorámicos (20:9).
+- **Cinemática inicial 3D en tiempo real (`scenes/intro_cinematic.tscn`):** Mateo despierta en su cama (parpadeo inicial), observa el silencio absoluto y la niebla cubriendo su ventana, revisa el reloj detenido a las `03:17` junto al sobre `#407` y cruza la puerta hacia el *Pabellón Alpha*.
+- **Opciones completas de Gráficos (`GraphicsSettings` + `GraphicsMenuPanel`):** disponibles en el menú principal y en el menú de pausa en vivo:
+  - Presets `BAJO` / `MEDIO` / `ALTO` / `ULTRA (PC)`, Escala de Resolución 3D (`70%–115%`), Sombras Dinámicas, `MSAA 2x / 4x`, `Bloom / Glow`, Post-Procesado, Densidad de Niebla/Ceniza y Contador de FPS.
+- **Pulido gráfico nivel PC:**
+  - Texturas PBR 1024 px de **4 mapas** (`Albedo + Normal + Roughness + AO`), incluyendo **charcos húmedos reflectantes** en las baldosas del hospital.
+  - Linterna realista de **doble cono suave + haz volumétrico** en la niebla (elimina el borde circular duro).
+  - **Tonemapping ACES**, **Bloom HDR**, **filtrado anisotrópico 16×**, **atlas de sombras 4096 px**, pilastras de concreto (`wall_pillar.glb`), vigas de techo (`ceiling_beam.glb`) y planos de niebla flotante (`fog_wisp.png`).
+  - Nuevos modelos 3D de Blender 4.0 para el dormitorio (`bedroom_bed.glb`, `nightstand.glb`, `bedroom_window.glb`).
+- **Narrativa psicológica profundizada (4 pistas):** arco de culpa/memoria reprimida estilo *Silent Hill 2* sobre Mateo y Clara Reyes (`#407`), con nuevos sonidos sutiles (`room_silence`, `distant_thud`, `water_drip`) e interferencia de radio en puntos de memoria.
+### Eliminado / Modificado
+- **Eliminado el monstruo inicial** del Capítulo 1 para priorizar una entrada de terror psicológico lento, opresivo y coherente.
+- **Menú principal limpiado:** eliminado el subtítulo `"SECTOR 01 — SURVIVAL HORROR"` y añadido botón **`GRÁFICOS`**.
+
+## [v0.2.0] — 2026-12-23 (*Ecos de Santa Clara*)
+- Pantallas de carga animadas estilo *Silent Hill*, historia inicial, 12 modelos Blender 4.0, texturas PBR base y joystick desplazado a la derecha.
 
 ## [v0.1.0] — 2026-12-23 (*Niebla Inicial*)
-### Añadido
-- Proyecto base en **Godot 4.8** (`GL Compatibility`) en orientación **horizontal** para Android.
-- **8 modelos 3D procedurales generados con Blender 4.0** (`.glb`) y **6 sonidos procedurales** (`.wav`).
-- Nivel jugable **Sector 01 — Pasillo de Admisión**, controles táctiles, linterna, radio con estática y objetivo de 2 llaves.
+- Lanzamiento inicial jugable en Godot 4.8 + Blender 4.0 para Android horizontal.
