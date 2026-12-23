@@ -9,4 +9,8 @@ func _ready() -> void:
 	play_button.pressed.connect(_on_play_pressed)
 
 func _on_play_pressed() -> void:
-	get_tree().change_scene_to_file("res://scenes/world.tscn")
+	SceneLoader.transition_to(
+		"res://scenes/prologue.tscn",
+		"SANATORIO SANTA CLARA",
+		"«La niebla no oculta lo que hay afuera... oculta lo que trajiste contigo.»"
+	)

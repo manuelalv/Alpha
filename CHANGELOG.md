@@ -1,14 +1,24 @@
 # Historial de Versiones — Alpha
 
-Todas las versiones compiladas del APK se publican en [GitHub Releases](https://github.com/manuelalv/Alpha/releases).
+Todas las versiones compiladas del APK se publican en [GitHub Releases](https://github.com/manuelalv/Alpha/releases) y en la carpeta `downloads/`.
+
+## [v0.2.0] — 2026-12-23 (*Ecos de Santa Clara*)
+### Añadido
+- **Historia narrativa coherente (*Sanatorio Santa Clara — Pabellón Alpha*):**
+  - Prólogo interactivo omitible (`scenes/prologue.tscn`) que presenta a **Mateo Reyes**, la desaparición de su hermana **Clara (Expediente #407)** y la grabación en la frecuencia `88.7`.
+  - **3 pistas/documentos narrativos** distribuidos con sentido: *Registro de Ingreso #407* (Recepción), *Informe del Dr. Valdés* (Archivos) y *Transmisión de Clara* (Radio de bolsillo en Aislamiento).
+  - **Evento de sirena *Otherworld*:** al recoger la segunda llave, la sirena resuena, la niebla se torna rojiza-ceniza más densa y **El Vigía** aumenta su rango de persecución.
+- **Pantallas de carga animadas estilo *Silent Hill* (`scenes/loading_screen.tscn` + `SceneLoader`):**
+  - Emblema giratorio clínico/oculto, onda de estática en tiempo real, ceniza flotante, grano de película, citas psicológicas y carga asíncrona con `ResourceLoader.load_threaded_request`.
+- **Plan de mejora de assets + texturas PBR (`tools/generate_textures.py` + `docs/ASSET_AND_STORY_PLAN.md`):**
+  - **10 texturas PBR** (Albedo + Normal Maps) para paredes de azulejo/yeso descascarado, baldosas agrietadas, concreto húmedo, rejilla *Otherworld* y metal oxidado.
+  - **8 modelos de Blender 4.0 rediseñados** con mayor detalle y texturas embebidas (casillero entreabierto, reja romboidal con alambre de púas y candado, radio transistor 80s, puerta con kickplate y ventanilla, *El Vigía* vendado con abrazadera metálica).
+  - **4 nuevos props 3D de Blender 4.0:** `wheelchair.glb` (silla de ruedas), `hospital_gurney.glb` (camilla médica), `wooden_desk.glb` (escritorio con expedientes) y `wall_pipes.glb` (tuberías oxidadas).
+### Mejorado
+- **Joystick virtual desplazado hacia la derecha** (`offset_left = 104`) para una ergonomía mucho más cómoda en teléfonos panorámicos (20:9).
 
 ## [v0.1.0] — 2026-12-23 (*Niebla Inicial*)
 ### Añadido
 - Proyecto base en **Godot 4.8** (`GL Compatibility`) en orientación **horizontal** para Android.
-- **8 modelos 3D procedurales generados con Blender 4.0** (`.glb`): `rusty_locker`, `chainlink_fence`, `old_barrel`, `pocket_radio`, `hospital_door`, `key_item`, `fluorescent_fixture`, `stalker_entity`.
-- **Audio procedural** (`.wav`): dron ambiental, estática dinámica de radio, clic de linterna, pasos húmedos, recogida de llave y sirena lejana.
-- Nivel jugable **Sector 01 — Pasillo de Admisión**, con sala de archivos y alcoba estilo *Otherworld* oxidada.
-- Controles táctiles para Android (joystick virtual izquierdo, cámara táctil derecha, botones **USAR**, **LUZ** y **CORRER**) y soporte de teclado/ratón para pruebas en PC.
-- Entidad acechante con patrulla en la niebla, persecución lenta y advertencia por **estática de radio** + pulso de viñeta en pantalla.
-- Objetivo jugable: encontrar **2 llaves oxidadas** y abrir la **Reja de Salida** del norte.
-- Presentación visual del proyecto y guía de referencias en `docs/REFERENCES.md`.
+- **8 modelos 3D procedurales generados con Blender 4.0** (`.glb`) y **6 sonidos procedurales** (`.wav`).
+- Nivel jugable **Sector 01 — Pasillo de Admisión**, controles táctiles, linterna, radio con estática y objetivo de 2 llaves.

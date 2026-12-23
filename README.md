@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/manuelalv/Alpha/releases/latest">
-    <img src="https://img.shields.io/badge/Descargar%20APK-v0.1.0-8b1e1b?style=for-the-badge&logo=android" alt="Descargar APK v0.1.0" />
+  <a href="https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.2.0.apk">
+    <img src="https://img.shields.io/badge/Descargar%20APK-v0.2.0-8b1e1b?style=for-the-badge&logo=android" alt="Descargar APK v0.2.0" />
   </a>
   <img src="https://img.shields.io/badge/Godot-4.8-478cbf?style=for-the-badge&logo=godotengine&logoColor=white" alt="Godot 4.8" />
   <img src="https://img.shields.io/badge/Blender-4.0-f5792a?style=for-the-badge&logo=blender&logoColor=white" alt="Blender 4.0" />
@@ -24,11 +24,11 @@
 
 Puedes descargar la versión compilada más reciente directamente desde GitHub:
 
-- **Descarga directa (sin redirección):** [`Alpha-v0.1.0.apk`](https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.1.0.apk) (34.06 MB, Android `arm64-v8a`, orientación horizontal).
-- **Si tu navegador se congela al descargar:** abre la [página del archivo en GitHub](https://github.com/manuelalv/Alpha/blob/main/downloads/Alpha-v0.1.0.apk) y pulsa el icono de descarga (*Download raw file*), o ábrelo en **Chrome / Brave completo** (fuera de la pestaña integrada).
-- Página del Release: [`v0.1.0`](https://github.com/manuelalv/Alpha/releases/tag/v0.1.0) · Historial completo en [CHANGELOG.md](CHANGELOG.md).
+- **Última versión (`v0.2.0` — *Ecos de Santa Clara*, sin redirección):** [`Alpha-v0.2.0.apk`](https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.2.0.apk) (Android `arm64-v8a`, orientación horizontal).
+- **Si tu navegador se congela al descargar:** abre la [página del archivo en GitHub](https://github.com/manuelalv/Alpha/blob/main/downloads/Alpha-v0.2.0.apk) y pulsa el icono de descarga (*Download raw file*), o ábrelo en **Chrome / Brave completo**.
+- Página del Release: [`v0.2.0`](https://github.com/manuelalv/Alpha/releases/tag/v0.2.0) · Historial completo en [CHANGELOG.md](CHANGELOG.md) · Plan de assets e historia en [docs/ASSET_AND_STORY_PLAN.md](docs/ASSET_AND_STORY_PLAN.md).
 
-> **Instalación en Android:** Descarga `Alpha-v0.1.0.apk`, ábrelo y permite la instalación de orígenes desconocidos si el sistema lo solicita.
+> **Instalación en Android:** Descarga `Alpha-v0.2.0.apk`, ábrelo y permite la instalación de orígenes desconocidos si el sistema lo solicita.
 
 ---
 
@@ -38,17 +38,14 @@ Puedes descargar la versión compilada más reciente directamente desde GitHub:
 | :---: | :---: |
 | ![Pasillo Alpha](assets/images/corridor.jpg) | ![Otherworld Alpha](assets/images/otherworld.jpg) |
 
-*(Imágenes de dirección artística y presentación del proyecto. Los escenarios jugables actuales en `v0.1.0` utilizan modelos 3D ligeros generados con Blender y niebla exponencial optimizada para móviles).*
-
 ---
 
-## Características de `v0.1.0`
+## Novedades de `v0.2.0` (*Ecos de Santa Clara*)
 
-- **Atmósfera *Silent Hill* en móvil:** niebla exponencial densa gris-ceniza, partículas de ceniza flotante, luces fluorescentes parpadeantes y shader de grano + viñeta.
-- **Radio de bolsillo como alerta:** la estática y el pulso visual de peligro se intensifican conforme la entidad acechante se acerca entre la niebla.
-- **Modelos 3D propios hechos en Blender (`tools/generate_assets.py`):** casilleros oxidados, rejas de cadena, barriles metálicos, radio de bolsillo, puertas de hospital, llaves, lámparas fluorescentes y la entidad acechante.
-- **Audio procedural (`tools/generate_audio.py`):** dron industrial grave, estática de radio, clic mecánico de linterna, pasos húmedos y sirena distante.
-- **Objetivo jugable del Sector 01:** explora la sala de archivos y el sector este (*Otherworld*), escucha la transmisión de la radio, recoge las **2 llaves oxidadas** y cruza la **Reja Norte**.
+- **Historia narrativa coherente:** juega como **Mateo Reyes** buscando a su hermana **Clara (Expediente #407)** en el clausurado *Sanatorio Santa Clara*, con **prólogo interactivo**, 3 documentos/transmisiones encontrables y cambio de atmósfera con sirena al recoger la 2.ª llave.
+- **Pantallas de carga animadas estilo *Silent Hill*:** sello clínico/oculto giratorio, onda de estática viva, ceniza flotante, citas psicológicas y carga asíncrona entre escenas.
+- **Texturas PBR + 12 modelos 3D de Blender 4.0:** paredes con azulejos hospitalarios y yeso descascarado, baldosas agrietadas, rejilla oxidada *Otherworld*, además de **silla de ruedas**, **camillas**, **escritorios con expedientes**, **tuberías de pared** y todos los props previos rediseñados.
+- **Controles táctiles mejorados:** joystick virtual desplazado hacia la derecha para mayor comodidad en pantallas panorámicas (20:9).
 
 ---
 
