@@ -22,7 +22,6 @@ var virtual_joystick: AlphaJoystick = null
 var camera: Camera3D
 var flashlight: SpotLight3D
 var flashlight_spill: SpotLight3D
-var beam_mesh: MeshInstance3D
 var sfx_click: AudioStreamPlayer
 var sfx_step: AudioStreamPlayer
 
@@ -45,50 +44,28 @@ func _ready() -> void:
 	camera.far = 48.0
 	add_child(camera)
 
-	# Linterna PC-grade de doble cono (núcleo concentrado suave + halo ambiental)
+	# Linterna física limpia de doble cono (sin malla de cono que ensucie la pantalla)
 	flashlight = SpotLight3D.new()
-	flashlight.position = Vector3(0.16, -0.14, -0.12)
+	flashlight.position = Vector3(0.14, -0.12, -0.10)
 	flashlight.light_color = Color(1.0, 0.95, 0.84)
-	flashlight.light_energy = 5.2
-	flashlight.spot_range = 19.0
-	flashlight.spot_angle = 24.0
-	flashlight.spot_angle_attenuation = 2.6
-	flashlight.spot_attenuation = 1.45
+	flashlight.light_energy = 5.8
+	flashlight.spot_range = 20.0
+	flashlight.spot_angle = 25.0
+	flashlight.spot_angle_attenuation = 2.8
+	flashlight.spot_attenuation = 1.35
 	GraphicsSettings.apply_to_flashlight(flashlight)
 	camera.add_child(flashlight)
 
 	flashlight_spill = SpotLight3D.new()
-	flashlight_spill.position = Vector3(0.16, -0.14, -0.12)
-	flashlight_spill.light_color = Color(0.92, 0.90, 0.82)
-	flashlight_spill.light_energy = 1.45
-	flashlight_spill.spot_range = 14.5
-	flashlight_spill.spot_angle = 48.0
-	flashlight_spill.spot_angle_attenuation = 2.8
-	flashlight_spill.spot_attenuation = 1.9
+	flashlight_spill.position = Vector3(0.14, -0.12, -0.10)
+	flashlight_spill.light_color = Color(0.90, 0.90, 0.84)
+	flashlight_spill.light_energy = 1.65
+	flashlight_spill.spot_range = 15.0
+	flashlight_spill.spot_angle = 52.0
+	flashlight_spill.spot_angle_attenuation = 3.2
+	flashlight_spill.spot_attenuation = 1.85
 	flashlight_spill.shadow_enabled = false
 	camera.add_child(flashlight_spill)
-
-	# Haz volumétrico sutil en la niebla
-	beam_mesh = MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.03
-	cone.bottom_radius = 1.15
-	cone.height = 4.6
-	cone.radial_segments = 16
-	cone.cap_top = false
-	cone.cap_bottom = false
-	beam_mesh.mesh = cone
-	beam_mesh.position = Vector3(0.16, -0.14, -2.42)
-	beam_mesh.rotation_degrees = Vector3(90, 0, 0)
-	var bm := StandardMaterial3D.new()
-	bm.albedo_color = Color(0.95, 0.92, 0.82, 0.035)
-	bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bm.cull_mode = BaseMaterial3D.CULL_DISABLED
-	bm.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	beam_mesh.material_override = bm
-	camera.add_child(beam_mesh)
 
 	GraphicsSettings.settings_changed.connect(_on_graphics_changed)
 
@@ -107,8 +84,6 @@ func _ready() -> void:
 
 func _on_graphics_changed() -> void:
 	GraphicsSettings.apply_to_flashlight(flashlight)
-	if beam_mesh:
-		beam_mesh.visible = flashlight_on and GraphicsSettings.post_process_level >= 1
 
 func set_look_enabled(enabled: bool) -> void:
 	locked_input = not enabled
@@ -119,8 +94,6 @@ func toggle_flashlight() -> void:
 	flashlight_on = not flashlight_on
 	flashlight.visible = flashlight_on
 	flashlight_spill.visible = flashlight_on
-	if beam_mesh:
-		beam_mesh.visible = flashlight_on and GraphicsSettings.post_process_level >= 1
 	if sfx_click.stream:
 		sfx_click.play()
 	flashlight_toggled.emit(flashlight_on)
@@ -206,14 +179,12 @@ func _physics_process(delta: float) -> void:
 	if horiz_speed > 0.35 and is_on_floor():
 		bob_timer += delta * (9.8 if is_run else 6.8)
 		camera.position.y = 1.56 + sin(bob_timer) * (0.048 if is_run else 0.028)
-		var sway_x := 0.16 + cos(bob_timer * 0.5) * 0.020
-		var sway_y := -0.14 + sin(bob_timer) * 0.015
+		var sway_x := 0.14 + cos(bob_timer * 0.5) * 0.018
+		var sway_y := -0.12 + sin(bob_timer) * 0.014
 		flashlight.position.x = sway_x
 		flashlight.position.y = sway_y
 		flashlight_spill.position.x = sway_x
 		flashlight_spill.position.y = sway_y
-		beam_mesh.position.x = sway_x
-		beam_mesh.position.y = sway_y
 
 		step_timer -= delta
 		if step_timer <= 0.0:
@@ -223,10 +194,8 @@ func _physics_process(delta: float) -> void:
 				sfx_step.play()
 	else:
 		camera.position.y = lerp(camera.position.y, 1.56, delta * 6.0)
-		flashlight.position.x = lerp(flashlight.position.x, 0.16, delta * 5.0)
-		flashlight.position.y = lerp(flashlight.position.y, -0.14, delta * 5.0)
+		flashlight.position.x = lerp(flashlight.position.x, 0.14, delta * 5.0)
+		flashlight.position.y = lerp(flashlight.position.y, -0.12, delta * 5.0)
 		flashlight_spill.position.x = flashlight.position.x
 		flashlight_spill.position.y = flashlight.position.y
-		beam_mesh.position.x = flashlight.position.x
-		beam_mesh.position.y = flashlight.position.y
 		step_timer = 0.12

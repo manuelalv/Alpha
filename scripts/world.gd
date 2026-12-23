@@ -6,29 +6,42 @@ const TOTAL_CLUES := 4
 var player: PlayerController
 var world_env: Environment
 var keys_collected: int = 0
+var has_key_archives: bool = false
+var has_key_isolation: bool = false
 var clues_found: int = 0
+var clues_read: Dictionary = {}
+var collected_docs: Array[Dictionary] = []
+var visited_rooms: Dictionary = {"corridor": true, "archives": false, "isolation": false}
 var otherworld_triggered: bool = false
+
 var interactables: Array[Dictionary] = []
 var flicker_lights: Array[Dictionary] = []
+var reflection_probes: Array[ReflectionProbe] = []
+var bounce_lights: Array[OmniLight3D] = []
 var fog_cards: Array[MeshInstance3D] = []
 var anomaly_points: Array[Vector3] = []
 var ash_particles: CPUParticles3D
 var current_interactable: Dictionary = {}
+
 var is_paused: bool = false
 var is_ended: bool = false
 var note_open: bool = false
+var _temp_hint_timer: float = 0.0
 
-# Timers de terror psicológico sutil (sin monstruo inicial)
+# Timers de terror psicológico sutil
 var drip_timer: float = 7.0
 var thud_timer: float = 22.0
 var siren_timer: float = 48.0
 var _time: float = 0.0
 
-# Materials PBR PC-grade (Albedo + Normal + Roughness + AO)
+# Materials PBR PC-grade + Height Maps (POM Ray-Marching)
 var mat_floor: StandardMaterial3D
 var mat_wall: StandardMaterial3D
 var mat_wall_rust: StandardMaterial3D
 var mat_ceiling: StandardMaterial3D
+var h_floor: Texture2D
+var h_wall: Texture2D
+var h_rust: Texture2D
 
 # Audio
 var audio_drone: AudioStreamPlayer
@@ -51,13 +64,9 @@ var flashlight_btn: Button
 var note_panel: PanelContainer
 var note_title: Label
 var note_text: Label
-var modal_panel: PanelContainer
-var modal_title: Label
-var modal_body: Label
-var modal_primary_btn: Button
-var modal_graphics_btn: Button
-var modal_menu_btn: Button
-var graphics_panel: GraphicsMenuPanel
+var inventory_menu: InventoryMenu
+var victory_panel: PanelContainer
+var victory_body: Label
 var joystick: AlphaJoystick
 
 func _ready() -> void:
@@ -76,7 +85,7 @@ func _ready() -> void:
 	if OS.get_name() != "Android":
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
-	_show_temporary_hint("Pabellón Alpha — El silencio es absoluto. Revisa el escritorio de recepción.", 5.5)
+	_show_temporary_hint("Pabellón Alpha — Pulsa ❚❚ para abrir tu maletín y el mapa del edificio.", 5.5)
 
 func _make_pbr_mat(albedo_p: String, normal_p: String, rough_p: String, ao_p: String, tint: Color, metallic: float, tri_scale: Vector3) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -86,7 +95,7 @@ func _make_pbr_mat(albedo_p: String, normal_p: String, rough_p: String, ao_p: St
 	if not normal_p.is_empty():
 		m.normal_enabled = true
 		m.normal_texture = load(normal_p)
-		m.normal_scale = 1.25
+		m.normal_scale = 1.45
 	if not rough_p.is_empty():
 		m.roughness_texture = load(rough_p)
 		m.roughness = 1.0
@@ -95,7 +104,7 @@ func _make_pbr_mat(albedo_p: String, normal_p: String, rough_p: String, ao_p: St
 	if not ao_p.is_empty():
 		m.ao_enabled = true
 		m.ao_texture = load(ao_p)
-		m.ao_light_affect = 0.65
+		m.ao_light_affect = 0.72
 	m.metallic = metallic
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
@@ -103,26 +112,30 @@ func _make_pbr_mat(albedo_p: String, normal_p: String, rough_p: String, ao_p: St
 	return m
 
 func _setup_materials() -> void:
+	h_floor = load("res://assets/textures/floor_tile_height.png")
+	h_wall = load("res://assets/textures/wall_hospital_height.png")
+	h_rust = load("res://assets/textures/otherworld_rust_height.png")
+
 	mat_floor = _make_pbr_mat(
 		"res://assets/textures/floor_tile_albedo.png",
 		"res://assets/textures/floor_tile_normal.png",
 		"res://assets/textures/floor_tile_roughness.png",
 		"res://assets/textures/floor_tile_ao.png",
-		Color(0.95, 0.96, 0.92), 0.06, Vector3(0.45, 0.45, 0.45)
+		Color(0.96, 0.97, 0.93), 0.10, Vector3(0.45, 0.45, 0.45)
 	)
 	mat_wall = _make_pbr_mat(
 		"res://assets/textures/wall_hospital_albedo.png",
 		"res://assets/textures/wall_hospital_normal.png",
 		"res://assets/textures/wall_hospital_roughness.png",
 		"res://assets/textures/wall_hospital_ao.png",
-		Color(0.96, 0.97, 0.93), 0.04, Vector3(0.32, 0.315, 0.32)
+		Color(0.96, 0.97, 0.94), 0.06, Vector3(0.32, 0.315, 0.32)
 	)
 	mat_wall_rust = _make_pbr_mat(
 		"res://assets/textures/otherworld_rust_albedo.png",
 		"res://assets/textures/otherworld_rust_normal.png",
 		"res://assets/textures/otherworld_rust_roughness.png",
 		"res://assets/textures/otherworld_rust_ao.png",
-		Color(0.96, 0.88, 0.84), 0.42, Vector3(0.50, 0.50, 0.50)
+		Color(0.96, 0.88, 0.84), 0.48, Vector3(0.50, 0.50, 0.50)
 	)
 	mat_ceiling = _make_pbr_mat(
 		"res://assets/textures/ceiling_concrete_albedo.png",
@@ -139,13 +152,12 @@ func _setup_environment() -> void:
 	world_env.background_color = Color(0.09, 0.10, 0.10)
 	world_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	world_env.ambient_light_color = Color(0.18, 0.20, 0.19)
-	world_env.ambient_light_energy = 0.34
+	world_env.ambient_light_energy = 0.36
 
-	# Niebla densa gris-ceniza estilo Silent Hill 2
 	world_env.fog_enabled = true
 	world_env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
 	world_env.fog_light_color = Color(0.21, 0.23, 0.22)
-	world_env.fog_density = 0.092
+	world_env.fog_density = 0.088
 	world_env.fog_sky_affect = 0.82
 
 	GraphicsSettings.apply_to_environment(world_env)
@@ -200,7 +212,7 @@ func _add_flicker_light(pos: Vector3, color: Color, energy: float, light_range: 
 	omni.light_color = color
 	omni.light_energy = energy
 	omni.omni_range = light_range
-	omni.omni_attenuation = 1.65
+	omni.omni_attenuation = 1.6
 	omni.shadow_enabled = false
 	add_child(omni)
 	flicker_lights.append({
@@ -209,6 +221,31 @@ func _add_flicker_light(pos: Vector3, color: Color, energy: float, light_range: 
 		"strength": flicker_strength,
 		"seed": randf() * 100.0
 	})
+
+func _add_reflection_probe(pos: Vector3, sz: Vector3, tint: Color) -> void:
+	var rp := ReflectionProbe.new()
+	rp.position = pos
+	rp.size = sz
+	rp.box_projection = true
+	rp.interior = true
+	rp.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+	rp.ambient_color = tint
+	rp.ambient_color_energy = 0.25
+	rp.intensity = 1.15
+	rp.update_mode = ReflectionProbe.UPDATE_ONCE
+	add_child(rp)
+	reflection_probes.append(rp)
+
+func _add_bounce_light(pos: Vector3, color: Color, energy: float, light_range: float) -> void:
+	var b := OmniLight3D.new()
+	b.position = pos
+	b.light_color = color
+	b.light_energy = energy
+	b.omni_range = light_range
+	b.omni_attenuation = 2.0
+	b.shadow_enabled = false
+	add_child(b)
+	bounce_lights.append(b)
 
 func _add_fog_card(pos: Vector3, sz: Vector2, alpha: float) -> void:
 	var mi := MeshInstance3D.new()
@@ -229,48 +266,52 @@ func _add_fog_card(pos: Vector3, sz: Vector2, alpha: float) -> void:
 
 func _build_level() -> void:
 	var H := 3.2
-	# === Pasillo principal (Eje Z: de +12 a -22, ancho 4.4m) ===
+	# === Pasillo principal ===
 	_add_box(Vector3(0, -0.1, -5), Vector3(4.6, 0.2, 34.0), mat_floor)
 	_add_box(Vector3(0, H + 0.1, -5), Vector3(4.6, 0.2, 34.0), mat_ceiling, false)
-
 	_add_box(Vector3(0, H * 0.5, 12.1), Vector3(4.6, H, 0.25), mat_wall)
 	_add_box(Vector3(0, H * 0.5, -22.1), Vector3(4.6, H, 0.25), mat_wall_rust)
 
-	# Pared oeste (abertura a Sala de Archivos en Z: +2 a -2)
 	_add_box(Vector3(-2.3, H * 0.5, 7.1), Vector3(0.25, H, 10.2), mat_wall)
 	_add_box(Vector3(-2.3, H * 0.5, -12.1), Vector3(0.25, H, 20.2), mat_wall)
-
-	# Pared este (abertura a Aislamiento Otherworld en Z: -8 a -12)
 	_add_box(Vector3(2.3, H * 0.5, 2.1), Vector3(0.25, H, 20.2), mat_wall)
 	_add_box(Vector3(2.3, H * 0.5, -17.1), Vector3(0.25, H, 10.2), mat_wall)
 
-	# === Sala oeste: Archivos Clínicos (X: -2.3 a -9.3, Z: +3 a -3) ===
+	# === Sala oeste: Archivos Clínicos ===
 	_add_box(Vector3(-5.8, -0.1, 0), Vector3(7.2, 0.2, 6.4), mat_floor)
 	_add_box(Vector3(-5.8, H + 0.1, 0), Vector3(7.2, 0.2, 6.4), mat_ceiling, false)
 	_add_box(Vector3(-9.3, H * 0.5, 0), Vector3(0.25, H, 6.4), mat_wall)
 	_add_box(Vector3(-5.8, H * 0.5, 3.1), Vector3(7.2, H, 0.25), mat_wall)
 	_add_box(Vector3(-5.8, H * 0.5, -3.1), Vector3(7.2, H, 0.25), mat_wall)
 
-	# === Sala este: Aislamiento "Otherworld" (X: +2.3 a +9.8, Z: -7 a -13) ===
+	# === Sala este: Aislamiento "Otherworld" ===
 	_add_box(Vector3(6.05, -0.1, -10), Vector3(7.6, 0.2, 6.4), mat_wall_rust)
 	_add_box(Vector3(6.05, H + 0.1, -10), Vector3(7.6, 0.2, 6.4), mat_ceiling, false)
 	_add_box(Vector3(9.8, H * 0.5, -10), Vector3(0.25, H, 6.4), mat_wall_rust)
 	_add_box(Vector3(6.05, H * 0.5, -6.9), Vector3(7.6, H, 0.25), mat_wall_rust)
 	_add_box(Vector3(6.05, H * 0.5, -13.1), Vector3(7.6, H, 0.25), mat_wall_rust)
 
-	# === Relieve arquitectónico PC-grade: pilastras de concreto y vigas transversales ===
+	# === Sondas de reflejo + rebote indirecto (Trazado de Rayos simulado) ===
+	_add_reflection_probe(Vector3(0, 1.6, -3.0), Vector3(5.4, 3.8, 34.0), Color(0.22, 0.25, 0.23))
+	_add_reflection_probe(Vector3(-5.8, 1.6, 0.0), Vector3(8.0, 3.8, 7.2), Color(0.20, 0.24, 0.22))
+	_add_reflection_probe(Vector3(6.0, 1.6, -10.0), Vector3(8.2, 3.8, 7.2), Color(0.32, 0.14, 0.10))
+
+	_add_bounce_light(Vector3(0, 0.45, 5.8), Color(0.55, 0.62, 0.50), 0.38, 6.5)
+	_add_bounce_light(Vector3(-6.2, 0.45, 0.0), Color(0.48, 0.56, 0.52), 0.34, 6.0)
+	_add_bounce_light(Vector3(7.0, 0.45, -10.0), Color(0.78, 0.26, 0.14), 0.55, 7.0)
+
+	# === Relieve arquitectónico: pilastras, vigas y tuberías ===
 	for pz in [9.2, 3.0, -3.5, -13.0]:
 		_spawn_glb("res://assets/models/wall_pillar.glb", Vector3(-2.12, 0, pz), 90.0)
 		_spawn_glb("res://assets/models/wall_pillar.glb", Vector3(2.12, 0, pz), -90.0)
 		_spawn_glb("res://assets/models/ceiling_beam.glb", Vector3(0, H - 0.14, pz), 0.0)
 
-	# === Tuberías oxidadas en las paredes ===
 	_spawn_glb("res://assets/models/wall_pipes.glb", Vector3(-2.14, 0, 7.6), 90.0)
 	_spawn_glb("res://assets/models/wall_pipes.glb", Vector3(-2.14, 0, -9.5), 90.0)
 	_spawn_glb("res://assets/models/wall_pipes.glb", Vector3(2.14, 0, 5.0), -90.0)
 	_spawn_glb("res://assets/models/wall_pipes.glb", Vector3(2.14, 0, -15.5), -90.0)
 
-	# === Pista 1: Escritorio de Recepción (Registro de Ingreso #407) ===
+	# === Pista 1: Escritorio de Recepción ===
 	var desk_rec := _spawn_glb("res://assets/models/wooden_desk.glb", Vector3(-1.35, 0, 7.2), 90.0, Vector3.ONE, Vector3(0.85, 0.85, 1.4))
 	if desk_rec:
 		interactables.append({
@@ -281,10 +322,10 @@ func _build_level() -> void:
 			"pos": Vector3(-1.1, 0.9, 7.2),
 			"prompt": "Examinar Registro de Ingreso #407",
 			"title": "REGISTRO DE INGRESO — EXPEDIENTE #407",
-			"text": "Paciente: CLARA REYES — Edad: 19 años.\nFecha de ingreso: 19 de octubre, 03:17.\nResponsable que autoriza el traslado a Aislamiento: [tinta corrida... iniciales 'M. R.'].\n\nNota al margen:\n«La Reja Norte fue sellada con dos llaves maestras: una en Archivos (Oeste) y otra en el Ala de Aislamiento (Este). ¿Por qué están mis propias iniciales en esta hoja...?»"
+			"text": "Paciente: CLARA REYES — Edad: 19 años.\nFecha de ingreso: 19 de octubre, 03:17.\nResponsable que autoriza el traslado a Aislamiento: [tinta corrida... iniciales 'M. R.'].\n\nNota al margen:\n«La Reja Norte fue sellada con dos llaves maestras ocultas por seguridad: una fue escondida dentro de los casilleros de Archivos (Oeste) y la otra en el Ala de Aislamiento (Este). Usa tu mapa (❚❚) para orientarte.»"
 		})
 
-	# === Pista 2: Silla de ruedas solitaria en la niebla (Silent Hill symbolism) ===
+	# === Pista 2: Silla de ruedas solitaria ===
 	var chair := _spawn_glb("res://assets/models/wheelchair.glb", Vector3(0.95, 0, -5.4), -135.0, Vector3.ONE, Vector3(0.7, 1.0, 0.7))
 	if chair:
 		anomaly_points.append(Vector3(0.95, 1.0, -5.4))
@@ -299,20 +340,51 @@ func _build_level() -> void:
 			"text": "Atada al descansabrazos oxidado hay una pulsera hospitalaria rota.\nEn el reverso alguien escribió con pulso tembloroso:\n\n«Prometiste volver al amanecer, Mateo. La niebla no se levantó nunca. Si no recuerdas por qué cerraste la puerta, el Pabellón te obligará a recordarlo.»"
 		})
 
-	# Camillas hospitalarias oxidadas
+	# === Camillas hospitalarias (LLAVE #2 ESCONDIDA bajo el colchón rasgado de la camilla del Ala Este!) ===
 	_spawn_glb("res://assets/models/hospital_gurney.glb", Vector3(-1.62, 0, -13.8), 6.0, Vector3.ONE, Vector3(0.85, 1.0, 1.9))
-	_spawn_glb("res://assets/models/hospital_gurney.glb", Vector3(5.6, 0, -7.8), 88.0, Vector3.ONE, Vector3(1.9, 1.0, 0.85))
+	var gurney_east := _spawn_glb("res://assets/models/hospital_gurney.glb", Vector3(5.6, 0, -7.8), 88.0, Vector3.ONE, Vector3(1.9, 1.0, 0.85))
+	if gurney_east:
+		interactables.append({
+			"type": "hidden_key_isolation",
+			"node": gurney_east,
+			"pos": Vector3(5.6, 0.9, -8.1),
+			"prompt": "Revisar colchón rasgado de la camilla",
+			"collected": false
+		})
 
-	# Casilleros oxidados
+	# === Casilleros en pasillo + Sala de Archivos (LLAVE #1 ESCONDIDA en el fondo falso del Casillero #02!) ===
 	_spawn_glb("res://assets/models/rusty_locker.glb", Vector3(-1.92, 0, 4.4), 90.0, Vector3.ONE, Vector3(0.6, 2.0, 0.55))
 	_spawn_glb("res://assets/models/rusty_locker.glb", Vector3(-1.92, 0, 3.6), 90.0, Vector3.ONE, Vector3(0.6, 2.0, 0.55))
 	_spawn_glb("res://assets/models/rusty_locker.glb", Vector3(1.92, 0, 2.4), -90.0, Vector3.ONE, Vector3(0.6, 2.0, 0.55))
 	_spawn_glb("res://assets/models/rusty_locker.glb", Vector3(1.92, 0, 1.6), -90.0, Vector3.ONE, Vector3(0.6, 2.0, 0.55))
-	_spawn_glb("res://assets/models/rusty_locker.glb", Vector3(-8.8, 0, -1.6), 90.0, Vector3.ONE, Vector3(0.6, 2.0, 0.55))
-	_spawn_glb("res://assets/models/rusty_locker.glb", Vector3(-8.8, 0, -0.8), 90.0, Vector3.ONE, Vector3(0.6, 2.0, 0.55))
-	_spawn_glb("res://assets/models/rusty_locker.glb", Vector3(-8.8, 0, 0.0), 90.0, Vector3.ONE, Vector3(0.6, 2.0, 0.55))
 
-	# === Pista 3: Informe privado del Dr. Valdés (Sala de Archivos) ===
+	var lk1 := _spawn_glb("res://assets/models/rusty_locker.glb", Vector3(-8.8, 0, -1.6), 90.0, Vector3.ONE, Vector3(0.6, 2.0, 0.55))
+	var lk2 := _spawn_glb("res://assets/models/rusty_locker.glb", Vector3(-8.8, 0, -0.8), 90.0, Vector3.ONE, Vector3(0.6, 2.0, 0.55))
+	var lk3 := _spawn_glb("res://assets/models/rusty_locker.glb", Vector3(-8.8, 0, 0.0), 90.0, Vector3.ONE, Vector3(0.6, 2.0, 0.55))
+	if lk1:
+		interactables.append({
+			"type": "inspect",
+			"pos": Vector3(-8.2, 1.1, -1.6),
+			"prompt": "Revisar Casillero #01",
+			"message": "Casillero #01: solo batas manchadas de humedad y expedientes ilegibles."
+		})
+	if lk2:
+		interactables.append({
+			"type": "hidden_key_archives",
+			"node": lk2,
+			"pos": Vector3(-8.2, 1.1, -0.8),
+			"prompt": "Registrar Casillero #02",
+			"collected": false
+		})
+	if lk3:
+		interactables.append({
+			"type": "inspect",
+			"pos": Vector3(-8.2, 1.1, 0.0),
+			"prompt": "Revisar Casillero #03",
+			"message": "Casillero #03: en la puerta interior alguien rayó: «Fondo falso en el casillero central»."
+		})
+
+	# === Pista 3: Informe privado del Dr. Valdés (Archivos) ===
 	var desk_arch := _spawn_glb("res://assets/models/wooden_desk.glb", Vector3(-6.0, 0, 2.3), 180.0, Vector3.ONE, Vector3(1.4, 0.85, 0.85))
 	if desk_arch:
 		interactables.append({
@@ -323,18 +395,19 @@ func _build_level() -> void:
 			"pos": Vector3(-6.0, 0.9, 2.0),
 			"prompt": "Leer Informe Privado del Dr. Valdés",
 			"title": "INFORME CONFIDENCIAL — DR. VALDÉS",
-			"text": "«El cierre del Sanatorio Santa Clara no se debió a un incendio. Desde la noche del 19 de octubre, varios pacientes y familiares reportaron un silencio absoluto fuera de los muros y voces familiares surgiendo de radios sin baterías.\n\nDejé la Llave Maestra de Archivos junto a los casilleros del fondo. Quien entre al Ala Este sentirá la interferencia antes de cruzar el umbral.»"
+			"text": "«El cierre del Sanatorio Santa Clara no se debió a un incendio. Desde la noche del 19 de octubre, varios pacientes reportaron un silencio absoluto fuera de los muros y voces surgiendo de radios sin baterías.\n\nPor precaución oculté la Llave Maestra de Archivos en el fondo falso del casillero central (#02) al fondo de esta sala.»"
 		})
 
-	# Puertas de hospital
+	# Puertas y barriles
 	_spawn_glb("res://assets/models/hospital_door.glb", Vector3(0, 0, 11.95), 0.0)
 	_spawn_glb("res://assets/models/hospital_door.glb", Vector3(-2.18, 0, -6.5), 90.0)
 	_spawn_glb("res://assets/models/hospital_door.glb", Vector3(2.18, 0, -3.2), -90.0)
 
-	# === Pista 4: Radio de Bolsillo en el Ala Este (Otherworld) ===
 	_spawn_glb("res://assets/models/old_barrel.glb", Vector3(7.6, 0, -10.8), 0.0, Vector3.ONE, Vector3(0.65, 0.95, 0.65))
 	_spawn_glb("res://assets/models/old_barrel.glb", Vector3(8.5, 0, -8.3), 25.0, Vector3.ONE, Vector3(0.65, 0.95, 0.65))
 	_spawn_glb("res://assets/models/old_barrel.glb", Vector3(-4.2, 0, -2.3), 10.0, Vector3.ONE, Vector3(0.65, 0.95, 0.65))
+
+	# === Pista 4: Radio de Bolsillo en Ala Este (da la pista de la llave escondida bajo el colchón!) ===
 	anomaly_points.append(Vector3(7.6, 1.1, -10.8))
 	var radio_node := _spawn_glb("res://assets/models/pocket_radio.glb", Vector3(7.6, 0.93, -10.8), -120.0, Vector3(1.1, 1.1, 1.1))
 	if radio_node:
@@ -346,10 +419,10 @@ func _build_level() -> void:
 			"pos": Vector3(7.6, 1.1, -10.8),
 			"prompt": "[Radio 88.7] Escuchar voz de Clara",
 			"title": "TRANSMISIÓN INTERCEPTADA — FRECUENCIA 88.7",
-			"text": "«...Mateo... no tengas miedo del silencio. Aquí nadie te persigue todavía... solo tu memoria.\n\nLa segunda llave está sobre el barril del rincón. Cuando la tomes, la sirena volverá a sonar como aquella noche. Cruza la Reja Norte hacia el Patio de Ceniza... allí sabrás la verdad.»"
+			"text": "«...Mateo... no tengas miedo del silencio. Aquí nadie te persigue todavía... solo tu memoria.\n\nNo dejé la llave a la vista. La escondí debajo del colchón rasgado de la camilla en esta misma sala para que no pudieran quitármela. Tómala y cruza la Reja Norte...»"
 		})
 
-	# Reja Norte de salida
+	# Reja Norte
 	var gate_node := _spawn_glb("res://assets/models/chainlink_fence.glb", Vector3(0, 0, -18.5), 0.0, Vector3(1.65, 1.2, 1.0), Vector3(4.2, 3.0, 0.25))
 	if gate_node:
 		interactables.append({
@@ -361,45 +434,22 @@ func _build_level() -> void:
 		})
 	_spawn_glb("res://assets/models/chainlink_fence.glb", Vector3(9.45, 0, -10.0), 90.0, Vector3(1.8, 1.2, 1.0))
 
-	# Lámparas fluorescentes colgantes + iluminación cinematográfica contrastada
+	# Lámparas fluorescentes colgantes
 	for z in [6.0, -2.0, -11.0, -17.5]:
 		_spawn_glb("res://assets/models/fluorescent_fixture.glb", Vector3(0, H - 0.14, z), 90.0)
-	_add_flicker_light(Vector3(0, H - 0.48, 6.0), Color(0.82, 0.90, 0.74), 1.35, 9.0, 0.22)
-	_add_flicker_light(Vector3(0, H - 0.48, -2.0), Color(0.78, 0.88, 0.70), 1.05, 8.8, 0.65)
-	_add_flicker_light(Vector3(0, H - 0.48, -17.5), Color(0.95, 0.54, 0.28), 1.85, 9.5, 0.35)
-	_add_flicker_light(Vector3(-6.2, H - 0.48, 0.0), Color(0.74, 0.82, 0.76), 1.18, 8.5, 0.38)
-	_add_flicker_light(Vector3(7.4, H - 0.48, -10.0), Color(0.96, 0.34, 0.16), 2.15, 10.0, 0.52)
+	_add_flicker_light(Vector3(0, H - 0.48, 6.0), Color(0.84, 0.92, 0.76), 1.45, 9.2, 0.22)
+	_add_flicker_light(Vector3(0, H - 0.48, -2.0), Color(0.78, 0.88, 0.72), 1.12, 9.0, 0.65)
+	_add_flicker_light(Vector3(0, H - 0.48, -17.5), Color(0.95, 0.54, 0.28), 1.90, 9.5, 0.35)
+	_add_flicker_light(Vector3(-6.2, H - 0.48, 0.0), Color(0.76, 0.84, 0.78), 1.25, 8.8, 0.38)
+	_add_flicker_light(Vector3(7.4, H - 0.48, -10.0), Color(0.96, 0.34, 0.16), 2.25, 10.0, 0.52)
 
-	# === Llaves Maestras Oxidadas ===
-	var k1 := _spawn_glb("res://assets/models/key_item.glb", Vector3(-7.6, 1.05, -0.4), 30.0, Vector3(1.4, 1.4, 1.4))
-	if k1:
-		interactables.append({
-			"type": "key",
-			"node": k1,
-			"pos": Vector3(-7.6, 1.05, -0.4),
-			"prompt": "Recoger Llave Maestra (Archivos)",
-			"key_name": "Llave de Archivos",
-			"collected": false
-		})
-
-	var k2 := _spawn_glb("res://assets/models/key_item.glb", Vector3(8.5, 1.18, -8.3), -40.0, Vector3(1.4, 1.4, 1.4))
-	if k2:
-		interactables.append({
-			"type": "key",
-			"node": k2,
-			"pos": Vector3(8.5, 1.18, -8.3),
-			"prompt": "Recoger Llave Maestra (Aislamiento)",
-			"key_name": "Llave de Aislamiento",
-			"collected": false
-		})
-
-	# === Capas flotantes de niebla (pseudo-volumetric mist cards estilo PC) ===
+	# Capas suaves de niebla flotante
 	_add_fog_card(Vector3(0.0, 1.1, 1.5), Vector2(4.2, 2.2), 0.14)
 	_add_fog_card(Vector3(-0.3, 1.0, -7.2), Vector2(4.5, 2.4), 0.16)
 	_add_fog_card(Vector3(0.2, 1.1, -15.5), Vector2(4.6, 2.5), 0.18)
 	_add_fog_card(Vector3(6.2, 1.0, -10.0), Vector2(4.2, 2.2), 0.15)
 
-	# === Ceniza flotante en el aire ===
+	# Ceniza flotante
 	ash_particles = CPUParticles3D.new()
 	ash_particles.position = Vector3(0, 2.2, -5.0)
 	ash_particles.amount = GraphicsSettings.get_particle_amount(85)
@@ -411,12 +461,12 @@ func _build_level() -> void:
 	ash_particles.gravity = Vector3(0, -0.04, 0)
 	ash_particles.initial_velocity_min = 0.06
 	ash_particles.initial_velocity_max = 0.18
-	ash_particles.scale_amount_min = 0.016
-	ash_particles.scale_amount_max = 0.036
+	ash_particles.scale_amount_min = 0.015
+	ash_particles.scale_amount_max = 0.032
 	var pmesh := BoxMesh.new()
 	pmesh.size = Vector3.ONE
 	var pmat := StandardMaterial3D.new()
-	pmat.albedo_color = Color(0.84, 0.80, 0.74, 0.58)
+	pmat.albedo_color = Color(0.84, 0.80, 0.74, 0.56)
 	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	pmesh.material = pmat
@@ -526,9 +576,9 @@ func _build_hud() -> void:
 	fps_label = Label.new()
 	fps_label.text = "60 FPS"
 	fps_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	fps_label.offset_left = -162
+	fps_label.offset_left = -168
 	fps_label.offset_top = 24
-	fps_label.offset_right = -84
+	fps_label.offset_right = -90
 	fps_label.offset_bottom = 52
 	fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	fps_label.add_theme_font_size_override("font_size", 14)
@@ -536,30 +586,32 @@ func _build_hud() -> void:
 	fps_label.visible = GraphicsSettings.show_fps
 	cl.add_child(fps_label)
 
+	# Botón de Pausa -> abre directamente el Inventario estilo RE4
 	var pause_btn := Button.new()
 	pause_btn.text = "❚❚"
 	pause_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	pause_btn.offset_left = -74
+	pause_btn.offset_left = -78
 	pause_btn.offset_top = 16
 	pause_btn.offset_right = -24
 	pause_btn.offset_bottom = 60
 	_style_touch_btn(pause_btn)
-	pause_btn.pressed.connect(_toggle_pause)
+	pause_btn.pressed.connect(_toggle_inventory_pause)
 	cl.add_child(pause_btn)
 
 	hint_label = Label.new()
 	hint_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	hint_label.offset_left = -310
-	hint_label.offset_right = 310
-	hint_label.offset_top = -108
-	hint_label.offset_bottom = -70
+	hint_label.offset_left = -330
+	hint_label.offset_right = 330
+	hint_label.offset_top = -110
+	hint_label.offset_bottom = -68
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_label.add_theme_font_size_override("font_size", 17)
-	hint_label.add_theme_color_override("font_color", Color(0.94, 0.90, 0.80, 0.92))
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint_label.add_theme_font_size_override("font_size", 16)
+	hint_label.add_theme_color_override("font_color", Color(0.94, 0.90, 0.80, 0.94))
 	hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cl.add_child(hint_label)
 
-	# Joystick virtual ergonómico desplazado hacia la derecha
+	# Joystick virtual ergonómico
 	joystick = AlphaJoystick.new()
 	joystick.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	joystick.offset_left = 104
@@ -577,7 +629,7 @@ func _build_hud() -> void:
 	interact_btn.offset_right = -102
 	interact_btn.offset_bottom = -118
 	interact_btn.visible = false
-	_style_touch_btn(interact_btn, Color(0.36, 0.22, 0.10, 0.82))
+	_style_touch_btn(interact_btn, Color(0.36, 0.22, 0.10, 0.84))
 	interact_btn.pressed.connect(func(): player.trigger_interact())
 	cl.add_child(interact_btn)
 
@@ -604,14 +656,14 @@ func _build_hud() -> void:
 	sprint_btn.button_up.connect(func(): player.set_sprinting(false))
 	cl.add_child(sprint_btn)
 
-	# Panel de documentos / recuerdos
+	# Panel de documentos / lectura rápida
 	note_panel = PanelContainer.new()
 	note_panel.visible = false
 	note_panel.set_anchors_preset(Control.PRESET_CENTER)
-	note_panel.offset_left = -300
-	note_panel.offset_top = -150
-	note_panel.offset_right = 300
-	note_panel.offset_bottom = 150
+	note_panel.offset_left = -305
+	note_panel.offset_top = -155
+	note_panel.offset_right = 305
+	note_panel.offset_bottom = 155
 	var nsb := StyleBoxFlat.new()
 	nsb.bg_color = Color(0.055, 0.06, 0.058, 0.95)
 	nsb.border_color = Color(0.70, 0.56, 0.36, 0.82)
@@ -638,80 +690,100 @@ func _build_hud() -> void:
 	nv.add_child(note_text)
 
 	var close_note := Button.new()
-	close_note.text = "CERRAR DOCUMENTO"
+	close_note.text = "GUARDAR EN ARCHIVO Y CERRAR"
 	_style_touch_btn(close_note)
 	close_note.pressed.connect(_close_note)
 	nv.add_child(close_note)
 
-	# Panel modal (Pausa / Fin de Capítulo 1)
-	modal_panel = PanelContainer.new()
-	modal_panel.visible = false
-	modal_panel.set_anchors_preset(Control.PRESET_CENTER)
-	modal_panel.offset_left = -245
-	modal_panel.offset_top = -165
-	modal_panel.offset_right = 245
-	modal_panel.offset_bottom = 165
-	var msb := StyleBoxFlat.new()
-	msb.bg_color = Color(0.05, 0.055, 0.052, 0.95)
-	msb.border_color = Color(0.58, 0.16, 0.14, 0.82)
-	msb.set_border_width_all(2)
-	msb.set_corner_radius_all(12)
-	msb.set_content_margin_all(22)
-	modal_panel.add_theme_stylebox_override("panel", msb)
-	cl.add_child(modal_panel)
-
-	var mv := VBoxContainer.new()
-	mv.add_theme_constant_override("separation", 11)
-	mv.alignment = BoxContainer.ALIGNMENT_CENTER
-	modal_panel.add_child(mv)
-
-	modal_title = Label.new()
-	modal_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	modal_title.add_theme_font_size_override("font_size", 23)
-	modal_title.add_theme_color_override("font_color", Color(0.93, 0.89, 0.82))
-	mv.add_child(modal_title)
-
-	modal_body = Label.new()
-	modal_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	modal_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	modal_body.add_theme_font_size_override("font_size", 15)
-	modal_body.add_theme_color_override("font_color", Color(0.78, 0.75, 0.68))
-	mv.add_child(modal_body)
-
-	modal_primary_btn = Button.new()
-	modal_primary_btn.text = "CONTINUAR"
-	_style_touch_btn(modal_primary_btn)
-	mv.add_child(modal_primary_btn)
-
-	modal_graphics_btn = Button.new()
-	modal_graphics_btn.text = "GRÁFICOS"
-	_style_touch_btn(modal_graphics_btn)
-	modal_graphics_btn.pressed.connect(func():
-		modal_panel.visible = false
-		graphics_panel.visible = true
-	)
-	mv.add_child(modal_graphics_btn)
-
-	modal_menu_btn = Button.new()
-	modal_menu_btn.text = "MENÚ PRINCIPAL"
-	_style_touch_btn(modal_menu_btn)
-	modal_menu_btn.pressed.connect(func():
+	# === MENÚ DE PAUSA = INVENTARIO ESTILO RESIDENT EVIL 4 + MAPA SILENT HILL ===
+	inventory_menu = InventoryMenu.new()
+	inventory_menu.visible = false
+	inventory_menu.resumed.connect(_toggle_inventory_pause)
+	inventory_menu.return_to_main_menu.connect(func():
 		SceneLoader.transition_to("res://scenes/main_menu.tscn", "ALPHA", "«La niebla permanece en Santa Clara.»")
 	)
-	mv.add_child(modal_menu_btn)
-
-	# Panel de Opciones de Gráficos en vivo desde la Pausa
-	graphics_panel = GraphicsMenuPanel.new()
-	graphics_panel.visible = false
-	graphics_panel.closed.connect(func():
-		if is_paused:
-			modal_panel.visible = true
+	inventory_menu.toggle_flashlight_requested.connect(func():
+		player.toggle_flashlight()
+		inventory_menu.refresh_inventory(_build_inventory_state())
 	)
-	cl.add_child(graphics_panel)
+	cl.add_child(inventory_menu)
+
+	# Panel de Victoria (Fin de Capítulo 1)
+	victory_panel = PanelContainer.new()
+	victory_panel.visible = false
+	victory_panel.set_anchors_preset(Control.PRESET_CENTER)
+	victory_panel.offset_left = -265
+	victory_panel.offset_top = -155
+	victory_panel.offset_right = 265
+	victory_panel.offset_bottom = 155
+	var vsb := StyleBoxFlat.new()
+	vsb.bg_color = Color(0.05, 0.055, 0.052, 0.96)
+	vsb.border_color = Color(0.62, 0.18, 0.15, 0.85)
+	vsb.set_border_width_all(2)
+	vsb.set_corner_radius_all(12)
+	vsb.set_content_margin_all(22)
+	victory_panel.add_theme_stylebox_override("panel", vsb)
+	cl.add_child(victory_panel)
+
+	var vv := VBoxContainer.new()
+	vv.add_theme_constant_override("separation", 12)
+	vv.alignment = BoxContainer.ALIGNMENT_CENTER
+	victory_panel.add_child(vv)
+
+	var vtitle := Label.new()
+	vtitle.text = "CAPÍTULO 1 COMPLETADO"
+	vtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vtitle.add_theme_font_size_override("font_size", 22)
+	vtitle.add_theme_color_override("font_color", Color(0.93, 0.89, 0.82))
+	vv.add_child(vtitle)
+
+	victory_body = Label.new()
+	victory_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	victory_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	victory_body.add_theme_font_size_override("font_size", 14)
+	victory_body.add_theme_color_override("font_color", Color(0.80, 0.76, 0.68))
+	vv.add_child(victory_body)
+
+	var v_replay := Button.new()
+	v_replay.text = "REJUGAR CAPÍTULO 1"
+	_style_touch_btn(v_replay)
+	v_replay.pressed.connect(func():
+		SceneLoader.transition_to("res://scenes/world.tscn", "CAPÍTULO 1 — PABELLÓN DE ADMISIÓN")
+	)
+	vv.add_child(v_replay)
+
+	var v_menu := Button.new()
+	v_menu.text = "MENÚ PRINCIPAL"
+	_style_touch_btn(v_menu)
+	v_menu.pressed.connect(func():
+		SceneLoader.transition_to("res://scenes/main_menu.tscn", "ALPHA", "«La niebla permanece en Santa Clara.»")
+	)
+	vv.add_child(v_menu)
+
+func _build_inventory_state() -> Dictionary:
+	return {
+		"otherworld": otherworld_triggered,
+		"flashlight_on": player.flashlight_on,
+		"key_archives": has_key_archives,
+		"key_isolation": has_key_isolation,
+		"documents": collected_docs,
+		"player_pos": player.global_position,
+		"player_yaw": player.yaw,
+		"visited": visited_rooms,
+		"clues_read": clues_read,
+		"objective": sub_obj_label.text
+	}
 
 func _on_graphics_changed() -> void:
 	GraphicsSettings.apply_to_environment(world_env)
 	GraphicsSettings.apply_to_overlay(overlay_mat)
+	GraphicsSettings.apply_to_pbr_material(mat_wall, h_wall, 0.032)
+	GraphicsSettings.apply_to_pbr_material(mat_floor, h_floor, 0.026)
+	GraphicsSettings.apply_to_pbr_material(mat_wall_rust, h_rust, 0.055)
+	for rp in reflection_probes:
+		rp.visible = GraphicsSettings.ray_tracing_level >= 2
+	for bl in bounce_lights:
+		bl.visible = GraphicsSettings.ray_tracing_level >= 1
 	if ash_particles:
 		ash_particles.amount = GraphicsSettings.get_particle_amount(85)
 	for fc in fog_cards:
@@ -719,28 +791,21 @@ func _on_graphics_changed() -> void:
 	if fps_label:
 		fps_label.visible = GraphicsSettings.show_fps
 
-func _show_temporary_hint(text: String, duration := 3.5) -> void:
+func _show_temporary_hint(text: String, duration := 3.8) -> void:
 	hint_label.text = text
-	var tw := create_tween()
-	tw.tween_interval(duration)
-	tw.tween_callback(func():
-		if current_interactable.is_empty() and hint_label.text == text:
-			hint_label.text = ""
-	)
+	_temp_hint_timer = duration
 
 func _on_flashlight_toggled(is_on: bool) -> void:
 	if flashlight_btn:
 		flashlight_btn.text = "LUZ: ON" if is_on else "LUZ: OFF"
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
-		if graphics_panel.visible:
-			graphics_panel.visible = false
-			modal_panel.visible = true
-		elif note_open:
-			_close_note()
-		elif not is_ended:
-			_toggle_pause()
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode in [KEY_ESCAPE, KEY_TAB, KEY_I]:
+			if note_open:
+				_close_note()
+			elif not is_ended:
+				_toggle_inventory_pause()
 
 func _trigger_otherworld_shift() -> void:
 	if otherworld_triggered:
@@ -753,14 +818,21 @@ func _trigger_otherworld_shift() -> void:
 	tw.tween_property(world_env, "fog_light_color", Color(0.24, 0.13, 0.11), 3.0)
 	tw.parallel().tween_property(world_env, "fog_density", 0.112, 3.0)
 	sub_obj_label.text = "Objetivo: Cruza la Reja Norte hacia el patio"
-	_show_temporary_hint("La sirena vuelve a sonar... regresa a la Reja Norte.", 5.0)
+	_show_temporary_hint("La sirena vuelve a sonar... lleva ambas llaves a la Reja Norte.", 5.0)
+
+func _update_visited_rooms() -> void:
+	var px := player.global_position.x
+	var pz := player.global_position.z
+	if px < -2.4 and pz > -3.2 and pz < 3.2:
+		visited_rooms["archives"] = true
+	elif px > 2.4 and pz < -6.8 and pz > -13.2:
+		visited_rooms["isolation"] = true
 
 func _process(delta: float) -> void:
 	_time += delta
 	if fps_label and fps_label.visible:
 		fps_label.text = "%d FPS" % Engine.get_frames_per_second()
 
-	# Parpadeo sutil de luces y deriva de niebla
 	for item in flicker_lights:
 		var l: OmniLight3D = item["light"]
 		var base: float = item["base"]
@@ -776,7 +848,11 @@ func _process(delta: float) -> void:
 	if is_paused or is_ended:
 		return
 
-	# Paisaje sonoro de terror psicológico (goteras + golpes metálicos lejanos)
+	_update_visited_rooms()
+
+	if _temp_hint_timer > 0.0:
+		_temp_hint_timer = maxf(0.0, _temp_hint_timer - delta)
+
 	drip_timer -= delta
 	if drip_timer <= 0.0:
 		drip_timer = randf_range(7.5, 15.0)
@@ -798,7 +874,6 @@ func _process(delta: float) -> void:
 			audio_siren.volume_db = -17.0
 			audio_siren.play()
 
-	# Interferencia de radio sutil cerca de anomalías de memoria o tras la sirena
 	var best_anomaly := 999.0
 	for pt in anomaly_points:
 		best_anomaly = minf(best_anomaly, player.global_position.distance_to(pt))
@@ -820,14 +895,12 @@ func _process(delta: float) -> void:
 		radio_badge.text = "● RADIO 88.7: SILENCIO"
 		radio_badge.add_theme_color_override("font_color", Color(0.68, 0.72, 0.66, 0.75))
 
-	# Detección de objetos interactuables
+	# Detección limpia de interactuables (corrige el texto pegado!)
 	current_interactable = {}
-	var best_d := 2.75
+	var best_d := 2.45
 	for it in interactables:
 		if it.get("collected", false):
 			continue
-		if it["type"] == "key" and is_instance_valid(it["node"]):
-			it["node"].rotation.y += delta * 1.2
 		var d := player.global_position.distance_to(it["pos"])
 		if d < best_d:
 			best_d = d
@@ -841,6 +914,8 @@ func _process(delta: float) -> void:
 		interact_btn.visible = true
 	else:
 		interact_btn.visible = false
+		if _temp_hint_timer <= 0.0:
+			hint_label.text = ""
 
 func _on_interact_pressed() -> void:
 	if note_open:
@@ -851,10 +926,11 @@ func _on_interact_pressed() -> void:
 
 	var it := current_interactable
 	match it["type"]:
-		"key":
+		"inspect":
+			_show_temporary_hint(it["message"], 4.2)
+		"hidden_key_archives":
 			it["collected"] = true
-			if is_instance_valid(it["node"]):
-				it["node"].visible = false
+			has_key_archives = true
 			keys_collected += 1
 			obj_label.text = "Llaves Maestras: %d / %d" % [keys_collected, TOTAL_KEYS]
 			if audio_pickup.stream:
@@ -862,14 +938,29 @@ func _on_interact_pressed() -> void:
 			if keys_collected >= TOTAL_KEYS:
 				_trigger_otherworld_shift()
 			else:
-				sub_obj_label.text = "Objetivo: Busca la 2.ª llave en el Ala Este"
-				_show_temporary_hint("%s obtenida (%d/%d)." % [it.get("key_name", "Llave"), keys_collected, TOTAL_KEYS], 3.5)
+				sub_obj_label.text = "Objetivo: Registra el Ala de Aislamiento (Este)"
+				_show_temporary_hint("¡Encontraste la Llave de Archivos oculta en el fondo falso! (Guardada en el maletín)", 4.8)
+		"hidden_key_isolation":
+			it["collected"] = true
+			has_key_isolation = true
+			keys_collected += 1
+			obj_label.text = "Llaves Maestras: %d / %d" % [keys_collected, TOTAL_KEYS]
+			if audio_pickup.stream:
+				audio_pickup.play()
+			if keys_collected >= TOTAL_KEYS:
+				_trigger_otherworld_shift()
+			else:
+				sub_obj_label.text = "Objetivo: Busca la llave oculta en Archivos (Oeste)"
+				_show_temporary_hint("¡Sacaste la Llave de Aislamiento de debajo del colchón! (Guardada en el maletín)", 4.8)
 		"note":
+			var nid: String = it.get("id", "")
 			if not it.get("read", false):
 				it["read"] = true
 				clues_found += 1
-				if it.get("id", "") == "note_reception" and keys_collected == 0:
-					sub_obj_label.text = "Objetivo: Archivos (Oeste) y Aislamiento (Este)"
+				clues_read[nid] = true
+				collected_docs.append({"title": it.get("title", "DOCUMENTO"), "text": it["text"]})
+				if nid == "note_reception" and keys_collected == 0:
+					sub_obj_label.text = "Objetivo: Busca llaves ocultas (Archivos / Aislamiento)"
 			note_open = true
 			note_title.text = it.get("title", "DOCUMENTO")
 			note_text.text = it["text"]
@@ -880,7 +971,7 @@ func _on_interact_pressed() -> void:
 			if keys_collected >= TOTAL_KEYS:
 				_on_victory()
 			else:
-				_show_temporary_hint("Sellada con dos candados oxidados. Faltan llaves maestras.", 2.8)
+				_show_temporary_hint("Sellada con dos candados oxidados. Faltan llaves maestras.", 3.0)
 
 func _close_note() -> void:
 	note_open = false
@@ -890,21 +981,14 @@ func _close_note() -> void:
 		if OS.get_name() != "Android":
 			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
-func _toggle_pause() -> void:
+func _toggle_inventory_pause() -> void:
 	is_paused = not is_paused
-	modal_panel.visible = is_paused
-	modal_graphics_btn.visible = is_paused
-	graphics_panel.visible = false
 	player.set_look_enabled(not is_paused)
 	if is_paused:
-		modal_title.text = "PAUSA"
-		modal_body.text = "Alpha v%s — %s\nRecuerdos/Pistas: %d / %d · Llaves: %d / %d" % [VersionInfo.VERSION, VersionInfo.CODENAME, clues_found, TOTAL_CLUES, keys_collected, TOTAL_KEYS]
-		modal_primary_btn.text = "CONTINUAR"
-		for c in modal_primary_btn.pressed.get_connections():
-			modal_primary_btn.pressed.disconnect(c["callable"])
-		modal_primary_btn.pressed.connect(_toggle_pause)
+		inventory_menu.open_on_inventory(_build_inventory_state())
 		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	else:
+		inventory_menu.visible = false
 		if OS.get_name() != "Android":
 			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
@@ -915,13 +999,5 @@ func _on_victory() -> void:
 	if audio_pickup.stream:
 		audio_pickup.play()
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	modal_graphics_btn.visible = false
-	modal_title.text = "CAPÍTULO 1 COMPLETADO"
-	modal_body.text = "Los candados ceden con un chirrido seco.\nAl cruzar la Reja Norte, el cielo del Patio de Ceniza está cubierto por una niebla inmóvil.\n\nEn el bolsillo, tu radio vuelve a encenderse sola...\nPistas descubiertas: %d / %d · Próximamente: Capítulo 2 — El Patio de Ceniza." % [clues_found, TOTAL_CLUES]
-	modal_primary_btn.text = "REJUGAR CAPÍTULO 1"
-	for c in modal_primary_btn.pressed.get_connections():
-		modal_primary_btn.pressed.disconnect(c["callable"])
-	modal_primary_btn.pressed.connect(func():
-		SceneLoader.transition_to("res://scenes/world.tscn", "CAPÍTULO 1 — PABELLÓN DE ADMISIÓN")
-	)
-	modal_panel.visible = true
+	victory_body.text = "Los candados ceden con un chirrido seco.\nAl cruzar la Reja Norte, el cielo del Patio de Ceniza está cubierto por una niebla inmóvil.\n\nEn el bolsillo, tu radio vuelve a encenderse sola...\nPistas archivadas: %d / %d · Próximamente: Capítulo 2 — El Patio de Ceniza." % [clues_found, TOTAL_CLUES]
+	victory_panel.visible = true

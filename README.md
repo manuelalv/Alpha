@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.3.0.apk">
-    <img src="https://img.shields.io/badge/Descargar%20APK-v0.3.0-8b1e1b?style=for-the-badge&logo=android" alt="Descargar APK v0.3.0" />
+  <a href="https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.4.0.apk">
+    <img src="https://img.shields.io/badge/Descargar%20APK-v0.4.0-8b1e1b?style=for-the-badge&logo=android" alt="Descargar APK v0.4.0" />
   </a>
   <img src="https://img.shields.io/badge/Godot-4.8-478cbf?style=for-the-badge&logo=godotengine&logoColor=white" alt="Godot 4.8" />
   <img src="https://img.shields.io/badge/Blender-4.0-f5792a?style=for-the-badge&logo=blender&logoColor=white" alt="Blender 4.0" />
@@ -24,11 +24,11 @@
 
 Puedes descargar la versión compilada más reciente directamente desde GitHub:
 
-- **Última versión (`v0.3.0` — *Silencio en la Niebla*, sin redirección):** [`Alpha-v0.3.0.apk`](https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.3.0.apk) (Android `arm64-v8a`, orientación horizontal).
-- **Si tu navegador se congela al descargar:** abre la [página del archivo en GitHub](https://github.com/manuelalv/Alpha/blob/main/downloads/Alpha-v0.3.0.apk) y pulsa el icono de descarga (*Download raw file*), o ábrelo en **Chrome / Brave completo**.
-- Página del Release: [`v0.3.0`](https://github.com/manuelalv/Alpha/releases/tag/v0.3.0) · Historial en [CHANGELOG.md](CHANGELOG.md) · Diseño gráfico y narrativa en [docs/NARRATIVE_AND_GRAPHICS_V0.3.md](docs/NARRATIVE_AND_GRAPHICS_V0.3.md).
+- **Última versión (`v0.4.0` — *El Maletín y el Plano*, sin redirección):** [`Alpha-v0.4.0.apk`](https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.4.0.apk) (Android `arm64-v8a`, orientación horizontal).
+- **Si tu navegador se congela al descargar:** abre la [página del archivo en GitHub](https://github.com/manuelalv/Alpha/blob/main/downloads/Alpha-v0.4.0.apk) y pulsa el icono de descarga (*Download raw file*), o ábrelo en **Chrome / Brave completo**.
+- Página del Release: [`v0.4.0`](https://github.com/manuelalv/Alpha/releases/tag/v0.4.0) · Historial en [CHANGELOG.md](CHANGELOG.md) · Diseño gráfico y narrativa en [docs/NARRATIVE_AND_GRAPHICS_V0.3.md](docs/NARRATIVE_AND_GRAPHICS_V0.3.md).
 
-> **Instalación en Android:** Descarga `Alpha-v0.3.0.apk`, ábrelo y permite la instalación de orígenes desconocidos si el sistema lo solicita.
+> **Instalación en Android:** Descarga `Alpha-v0.4.0.apk`, ábrelo y permite la instalación de orígenes desconocidos si el sistema lo solicita.
 
 ---
 
@@ -40,12 +40,12 @@ Puedes descargar la versión compilada más reciente directamente desde GitHub:
 
 ---
 
-## Novedades de `v0.3.0` (*Silencio en la Niebla*)
+## Novedades de `v0.4.0` (*El Maletín y el Plano*)
 
-- **Cinemática inicial 3D en tiempo real:** Mateo despierta en su cama ante el silencio absoluto y la niebla tras la ventana, encuentra el reloj detenido a las `03:17` y el sobre `#407` antes de cruzar al *Pabellón Alpha*.
-- **Terror psicológico puro (sin monstruo inicial):** se eliminó la entidad prematura del pasillo para construir una atmósfera lenta y opresiva estilo *Silent Hill 2*, con 4 pistas narrativas, goteras, golpes metálicos lejanos e interferencia de radio en anomalías de memoria.
-- **Opciones de Gráficos completas (Menú Principal + Pausa):** presets `BAJO` / `MEDIO` / `ALTO` / `ULTRA (PC)`, escala 3D, sombras dinámicas, `MSAA 2x/4x`, `Bloom`, post-procesado, densidad de niebla y contador de FPS.
-- **Pulido gráfico estilo PC:** PBR de 4 mapas a 1024 px (`Albedo + Normal + Roughness + AO`) con charcos húmedos reflectantes, linterna suave de doble cono + haz volumétrico, Tonemapping ACES, pilastras, vigas de techo y planos de niebla flotante.
+- **Pausa directa al Inventario estilo *Resident Evil 4*:** al pulsar `❚❚` se abre el maletín táctico `6×4` junto al **diseño 3D interactivo de Mateo Reyes** (girable 360°), monitor ECG de pulso, pestaña de **Documentos** y **Gráficos** en vivo.
+- **Mapa arquitectónico del edificio estilo *Silent Hill 2*:** plano en papel del *Sanatorio Santa Clara — Pabellón Alpha (Planta 1)* con salas visitadas, anotaciones en bolígrafo rojo y flecha + cono de visión en tiempo real.
+- **Trazado de Rayos (Reflejos + Relieve POM):** nueva opción en Gráficos que activa *Parallax Occlusion Mapping* (ray-marching por píxel) sobre las texturas, `ReflectionProbe`s en los charcos/azulejos y rebote de luz indirecta.
+- **Llaves escondidas en el entorno:** ya no flotan a simple vista; debes seguir las pistas y registrar el fondo falso del **Casillero #02** (Archivos) y el **colchón rasgado de la camilla** (Ala Este).
 
 ---
 
