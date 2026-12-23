@@ -24,7 +24,8 @@
 
 Puedes descargar la versión compilada más reciente directamente desde GitHub:
 
-- **Última versión:** [`v0.1.0` — *Niebla Inicial*](https://github.com/manuelalv/Alpha/raw/main/downloads/Alpha-v0.1.0.apk) (`Alpha-v0.1.0.apk`, 33 MB, Android `arm64-v8a`, orientación horizontal).
+- **Descarga directa (sin redirección):** [`Alpha-v0.1.0.apk`](https://raw.githubusercontent.com/manuelalv/Alpha/main/downloads/Alpha-v0.1.0.apk) (34.06 MB, Android `arm64-v8a`, orientación horizontal).
+- **Si tu navegador se congela al descargar:** abre la [página del archivo en GitHub](https://github.com/manuelalv/Alpha/blob/main/downloads/Alpha-v0.1.0.apk) y pulsa el icono de descarga (*Download raw file*), o ábrelo en **Chrome / Brave completo** (fuera de la pestaña integrada).
 - Página del Release: [`v0.1.0`](https://github.com/manuelalv/Alpha/releases/tag/v0.1.0) · Historial completo en [CHANGELOG.md](CHANGELOG.md).
 
 > **Instalación en Android:** Descarga `Alpha-v0.1.0.apk`, ábrelo y permite la instalación de orígenes desconocidos si el sistema lo solicita.
