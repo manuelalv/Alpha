@@ -4,6 +4,7 @@
 #include "InteractableInterface.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/InputComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -38,15 +39,15 @@ AAlphaPlayerCharacter::AAlphaPlayerCharacter()
 	FirstPersonCamera->bUsePawnControlRotation = true;
 	FirstPersonCamera->FieldOfView = 72.0f;
 
-	// Linterna táctica: Cono interno focalizado (con sombras dinámicas móviles)
+	// Linterna táctica: Cono interno focalizado (con sombras dinámicas móviles, calibrada para Mobile HDR)
 	InnerFlashlightCone = CreateDefaultSubobject<USpotLightComponent>(TEXT("InnerFlashlightCone"));
 	InnerFlashlightCone->SetupAttachment(FirstPersonCamera);
 	InnerFlashlightCone->SetRelativeLocation(FVector(14.0f, 10.0f, -10.0f));
 	InnerFlashlightCone->SetIntensityUnits(ELightUnits::Lumens);
-	InnerFlashlightCone->SetIntensity(18000.0f);
-	InnerFlashlightCone->SetAttenuationRadius(1500.0f);
-	InnerFlashlightCone->SetInnerConeAngle(11.0f);
-	InnerFlashlightCone->SetOuterConeAngle(21.0f);
+	InnerFlashlightCone->SetIntensity(750.0f);
+	InnerFlashlightCone->SetAttenuationRadius(1400.0f);
+	InnerFlashlightCone->SetInnerConeAngle(12.0f);
+	InnerFlashlightCone->SetOuterConeAngle(24.0f);
 	InnerFlashlightCone->SetLightColor(FLinearColor(0.98f, 0.94f, 0.84f));
 	InnerFlashlightCone->SetCastShadows(true);
 	InnerFlashlightCone->SetMobility(EComponentMobility::Movable);
@@ -56,10 +57,10 @@ AAlphaPlayerCharacter::AAlphaPlayerCharacter()
 	OuterFlashlightCone->SetupAttachment(FirstPersonCamera);
 	OuterFlashlightCone->SetRelativeLocation(FVector(14.0f, 10.0f, -10.0f));
 	OuterFlashlightCone->SetIntensityUnits(ELightUnits::Lumens);
-	OuterFlashlightCone->SetIntensity(3200.0f);
-	OuterFlashlightCone->SetAttenuationRadius(1000.0f);
+	OuterFlashlightCone->SetIntensity(160.0f);
+	OuterFlashlightCone->SetAttenuationRadius(850.0f);
 	OuterFlashlightCone->SetInnerConeAngle(28.0f);
-	OuterFlashlightCone->SetOuterConeAngle(50.0f);
+	OuterFlashlightCone->SetOuterConeAngle(52.0f);
 	OuterFlashlightCone->SetLightColor(FLinearColor(0.84f, 0.90f, 0.84f));
 	OuterFlashlightCone->SetCastShadows(false);
 	OuterFlashlightCone->SetMobility(EComponentMobility::Movable);
@@ -105,6 +106,21 @@ void AAlphaPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInp
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
+	// Ejes directos para Virtual Joysticks de Android y teclado/ratón (funcionan sin IMC externo)
+	PlayerInputComponent->BindAxis(TEXT("MoveForward"), this, &AAlphaPlayerCharacter::MoveForwardAxis);
+	PlayerInputComponent->BindAxis(TEXT("MoveRight"), this, &AAlphaPlayerCharacter::MoveRightAxis);
+	PlayerInputComponent->BindAxis(TEXT("Turn"), this, &AAlphaPlayerCharacter::TurnAxis);
+	PlayerInputComponent->BindAxis(TEXT("LookUp"), this, &AAlphaPlayerCharacter::LookUpAxis);
+
+	PlayerInputComponent->BindAction(TEXT("Interact"), IE_Pressed, this, &AAlphaPlayerCharacter::TryInteract);
+	PlayerInputComponent->BindAction(TEXT("ToggleFlashlight"), IE_Pressed, this, &AAlphaPlayerCharacter::ToggleFlashlight);
+	PlayerInputComponent->BindAction(TEXT("OpenInventory"), IE_Pressed, this, &AAlphaPlayerCharacter::ToggleInventory);
+
+	// Arrastre táctil libre en la mitad derecha de la pantalla para girar la cámara en Android
+	PlayerInputComponent->BindTouch(IE_Pressed, this, &AAlphaPlayerCharacter::OnTouchPressed);
+	PlayerInputComponent->BindTouch(IE_Repeat, this, &AAlphaPlayerCharacter::OnTouchMoved);
+	PlayerInputComponent->BindTouch(IE_Released, this, &AAlphaPlayerCharacter::OnTouchReleased);
+
 	if (UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(PlayerInputComponent))
 	{
 		if (MoveAction)
@@ -132,6 +148,77 @@ void AAlphaPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInp
 		{
 			EIC->BindAction(InventoryAction, ETriggerEvent::Started, this, &AAlphaPlayerCharacter::ToggleInventory);
 		}
+	}
+}
+
+void AAlphaPlayerCharacter::MoveForwardAxis(float AxisValue)
+{
+	if (!bInventoryOpen && Controller != nullptr && !FMath::IsNearlyZero(AxisValue))
+	{
+		AddMovementInput(GetActorForwardVector(), AxisValue);
+	}
+}
+
+void AAlphaPlayerCharacter::MoveRightAxis(float AxisValue)
+{
+	if (!bInventoryOpen && Controller != nullptr && !FMath::IsNearlyZero(AxisValue))
+	{
+		AddMovementInput(GetActorRightVector(), AxisValue);
+	}
+}
+
+void AAlphaPlayerCharacter::TurnAxis(float AxisValue)
+{
+	if (!bInventoryOpen && Controller != nullptr && !FMath::IsNearlyZero(AxisValue))
+	{
+		AddControllerYawInput(AxisValue * TouchLookSensitivity * 6.0f);
+	}
+}
+
+void AAlphaPlayerCharacter::LookUpAxis(float AxisValue)
+{
+	if (!bInventoryOpen && Controller != nullptr && !FMath::IsNearlyZero(AxisValue))
+	{
+		AddControllerPitchInput(AxisValue * TouchLookSensitivity * 5.0f);
+	}
+}
+
+void AAlphaPlayerCharacter::OnTouchPressed(ETouchIndex::Type FingerIndex, FVector Location)
+{
+	if (bInventoryOpen)
+	{
+		return;
+	}
+	int32 ViewW = 1920, ViewH = 1080;
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->GetViewportSize(ViewW, ViewH);
+	}
+	// Mitad derecha de la pantalla dedicada a girar la cámara libremente
+	if (Location.X >= ViewW * 0.42f && !bTouchLooking)
+	{
+		bTouchLooking = true;
+		LookFingerIndex = FingerIndex;
+		LastTouchLookPos = FVector2D(Location.X, Location.Y);
+	}
+}
+
+void AAlphaPlayerCharacter::OnTouchMoved(ETouchIndex::Type FingerIndex, FVector Location)
+{
+	if (bTouchLooking && FingerIndex == LookFingerIndex && !bInventoryOpen)
+	{
+		const FVector2D Cur(Location.X, Location.Y);
+		const FVector2D Delta = Cur - LastTouchLookPos;
+		LastTouchLookPos = Cur;
+		HandleTouchLook(Delta);
+	}
+}
+
+void AAlphaPlayerCharacter::OnTouchReleased(ETouchIndex::Type FingerIndex, FVector Location)
+{
+	if (bTouchLooking && FingerIndex == LookFingerIndex)
+	{
+		bTouchLooking = false;
 	}
 }
 

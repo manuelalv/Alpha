@@ -11,4 +11,7 @@ class ALPHAUE5_API AAlphaGameMode : public AGameModeBase
 
 public:
 	AAlphaGameMode();
+
+protected:
+	virtual void BeginPlay() override;
 };

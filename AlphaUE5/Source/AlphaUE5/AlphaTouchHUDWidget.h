@@ -80,6 +80,9 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> BtnInventory;
 
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> BtnSettings;
+
 private:
 	void EnsureDefaultLayout();
 	void WireButtonDelegates();
@@ -101,6 +104,9 @@ private:
 
 	UFUNCTION()
 	void HandleInventoryClicked();
+
+	UFUNCTION()
+	void HandleSettingsClicked();
 
 	UPROPERTY()
 	TWeakObjectPtr<AAlphaPlayerCharacter> OwnerPlayer;

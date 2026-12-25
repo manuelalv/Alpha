@@ -45,7 +45,15 @@ void UAlphaInventoryWidget::EnsureDefaultLayout()
 		WidgetTree->RootWidget = Root;
 	}
 
-	// Fondo oscuro con material M_UI_FilmGrainVignette (viñeta + grano fílmico estilo RE4R)
+	// Fondo oscuro opaco estilo RE4 Remake (sin patrones moiré ni sangrado brillante del mundo)
+	UBorder* SolidDarkBackdrop = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SolidDarkBackdrop"));
+	SolidDarkBackdrop->SetBrushColor(FLinearColor(0.018f, 0.022f, 0.024f, 0.985f));
+	if (UCanvasPanelSlot* Slot = Root->AddChildToCanvas(SolidDarkBackdrop))
+	{
+		Slot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 1.0f));
+		Slot->SetOffsets(FMargin(0.0f));
+	}
+
 	if (!BackdropFilmGrain)
 	{
 		BackdropFilmGrain = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("BackdropFilmGrain"));

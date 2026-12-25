@@ -2,16 +2,19 @@
 #include "AlphaInspectModalWidget.h"
 #include "AlphaInventoryComponent.h"
 #include "AlphaInventoryWidget.h"
+#include "AlphaMainMenuWidget.h"
 #include "AlphaPlayerCharacter.h"
 #include "AlphaPreviewStage.h"
 #include "AlphaTouchHUDWidget.h"
 #include "Blueprint/UserWidget.h"
+#include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "UObject/ConstructorHelpers.h"
 
 AAlphaHUD::AAlphaHUD()
 {
+	MainMenuWidgetClass = UAlphaMainMenuWidget::StaticClass();
 	TouchHUDWidgetClass = UAlphaTouchHUDWidget::StaticClass();
 	InventoryWidgetClass = UAlphaInventoryWidget::StaticClass();
 	InspectModalWidgetClass = UAlphaInspectModalWidget::StaticClass();
@@ -63,6 +66,7 @@ void AAlphaHUD::BeginPlay()
 		{
 			TouchHUDWidget->AddToViewport(10);
 			TouchHUDWidget->BindToPlayer(CachedPlayer.Get());
+			TouchHUDWidget->SetVisibility(ESlateVisibility::Collapsed);
 		}
 	}
 
@@ -91,14 +95,25 @@ void AAlphaHUD::BeginPlay()
 		}
 	}
 
+	if (MainMenuWidgetClass)
+	{
+		MainMenuWidget = CreateWidget<UAlphaMainMenuWidget>(PC, MainMenuWidgetClass);
+		if (MainMenuWidget)
+		{
+			MainMenuWidget->AddToViewport(40);
+			MainMenuWidget->BindToPlayer(CachedPlayer.Get());
+			MainMenuWidget->OnPlayRequested.AddDynamic(this, &AAlphaHUD::HandleMainMenuPlay);
+			MainMenuWidget->OnFpsVisibilityChanged.AddDynamic(this, &AAlphaHUD::HandleFpsVisibilityChanged);
+		}
+	}
+
 	if (CachedPlayer.IsValid())
 	{
 		BindPlayerDelegates(CachedPlayer.Get());
 	}
 
-	ShowNarrativeNotice(
-		FText::FromString(TEXT("03:17 — El reloj del pabellon esta detenido. Tu radio 88.7 capta un eco leve...")),
-		5.5f);
+	// Iniciar en el Menú Principal con vista atmosférica del Pabellón Alpha (no entrar directo al juego)
+	OpenMainMenu(false);
 }
 
 void AAlphaHUD::EnsurePreviewStages()
@@ -150,8 +165,96 @@ void AAlphaHUD::BindPlayerDelegates(AAlphaPlayerCharacter* Player)
 	}
 }
 
+void AAlphaHUD::OpenMainMenu(bool bOpenSettings)
+{
+	APlayerController* PC = GetOwningPlayerController();
+	if (!PC || !MainMenuWidget)
+	{
+		return;
+	}
+
+	if (bInspectOpen)
+	{
+		CloseInspectModal();
+	}
+	if (bInventoryOpen)
+	{
+		bInventoryOpen = false;
+		if (InventoryWidget)
+		{
+			InventoryWidget->SetVisibility(ESlateVisibility::Collapsed);
+		}
+		if (MateoPreviewStage)
+		{
+			MateoPreviewStage->SetCaptureActive(false);
+		}
+	}
+
+	bMainMenuOpen = true;
+	if (TouchHUDWidget)
+	{
+		TouchHUDWidget->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	MainMenuWidget->SetHasStartedGame(bHasStartedOnce);
+	MainMenuWidget->OpenSettingsPanel(bOpenSettings);
+	MainMenuWidget->SetVisibility(ESlateVisibility::Visible);
+
+	UGameplayStatics::SetGamePaused(this, true);
+	PC->SetShowMouseCursor(true);
+	FInputModeUIOnly Mode;
+	Mode.SetWidgetToFocus(MainMenuWidget->TakeWidget());
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	PC->SetInputMode(Mode);
+}
+
+void AAlphaHUD::StartGameFromMainMenu()
+{
+	APlayerController* PC = GetOwningPlayerController();
+	if (!PC)
+	{
+		return;
+	}
+
+	const bool bFirstWakeup = !bHasStartedOnce;
+	bHasStartedOnce = true;
+	bMainMenuOpen = false;
+
+	if (MainMenuWidget)
+	{
+		MainMenuWidget->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	if (TouchHUDWidget)
+	{
+		TouchHUDWidget->SetVisibility(ESlateVisibility::Visible);
+	}
+
+	UGameplayStatics::SetGamePaused(this, false);
+	PC->SetShowMouseCursor(false);
+	PC->SetInputMode(FInputModeGameOnly());
+
+	if (bFirstWakeup)
+	{
+		if (PC->PlayerCameraManager)
+		{
+			PC->PlayerCameraManager->StartCameraFade(1.0f, 0.0f, 2.2f, FLinearColor::Black, false, false);
+		}
+		ShowNarrativeNotice(
+			FText::FromString(TEXT("03:17 — Despiertas en el Pabellon Alpha. Tu radio 88.7 capta una interferencia lejana...")),
+			6.0f);
+	}
+}
+
+void AAlphaHUD::HandleMainMenuPlay()
+{
+	StartGameFromMainMenu();
+}
+
 void AAlphaHUD::ToggleInventoryMenu()
 {
+	if (bMainMenuOpen)
+	{
+		return;
+	}
 	if (bInspectOpen)
 	{
 		CloseInspectModal();

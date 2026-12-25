@@ -171,54 +171,131 @@ def create_or_load_material(name, package_path="/Game/Materials"):
 def build_base_materials():
     mel = unreal.MaterialEditingLibrary
 
-    # === 1. M_SanatoriumPBR ===
+    # === 1. M_SanatoriumPBR (World-Aligned Triplanar UV — sin estiramiento en muros/suelos/techos) ===
     m_pbr = create_or_load_material("M_SanatoriumPBR")
-    uv = mel.create_material_expression(m_pbr, unreal.MaterialExpressionTextureCoordinate, -820, 0)
-    tiling = mel.create_material_expression(m_pbr, unreal.MaterialExpressionScalarParameter, -820, 120)
-    tiling.set_editor_property("parameter_name", "UVTiling")
-    tiling.set_editor_property("default_value", 1.0)
-    uv_mul = mel.create_material_expression(m_pbr, unreal.MaterialExpressionMultiply, -620, 40)
-    mel.connect_material_expressions(uv, "", uv_mul, "A")
-    mel.connect_material_expressions(tiling, "", uv_mul, "B")
+    world_pos = mel.create_material_expression(m_pbr, unreal.MaterialExpressionWorldPosition, -1420, -40)
+    tile_cm = mel.create_material_expression(m_pbr, unreal.MaterialExpressionScalarParameter, -1420, 120)
+    tile_cm.set_editor_property("parameter_name", "WorldTileSizeCm")
+    tile_cm.set_editor_property("default_value", 240.0)
 
-    t_base = mel.create_material_expression(m_pbr, unreal.MaterialExpressionTextureSampleParameter2D, -400, -240)
+    scaled_wp = mel.create_material_expression(m_pbr, unreal.MaterialExpressionDivide, -1200, 20)
+    mel.connect_material_expressions(world_pos, "", scaled_wp, "A")
+    mel.connect_material_expressions(tile_cm, "", scaled_wp, "B")
+
+    # Proyecciones XY (suelos/techos), XZ (muros N/S), YZ (muros E/O)
+    mask_xy = mel.create_material_expression(m_pbr, unreal.MaterialExpressionComponentMask, -980, -140)
+    mask_xy.set_editor_property("r", True)
+    mask_xy.set_editor_property("g", True)
+    mask_xy.set_editor_property("b", False)
+    mel.connect_material_expressions(scaled_wp, "", mask_xy, "")
+
+    mask_xz = mel.create_material_expression(m_pbr, unreal.MaterialExpressionComponentMask, -980, 0)
+    mask_xz.set_editor_property("r", True)
+    mask_xz.set_editor_property("g", False)
+    mask_xz.set_editor_property("b", True)
+    mel.connect_material_expressions(scaled_wp, "", mask_xz, "")
+
+    mask_yz = mel.create_material_expression(m_pbr, unreal.MaterialExpressionComponentMask, -980, 140)
+    mask_yz.set_editor_property("r", False)
+    mask_yz.set_editor_property("g", True)
+    mask_yz.set_editor_property("b", True)
+    mel.connect_material_expressions(scaled_wp, "", mask_yz, "")
+
+    vnorm = mel.create_material_expression(m_pbr, unreal.MaterialExpressionVertexNormalWS, -1420, 320)
+    abs_n = mel.create_material_expression(m_pbr, unreal.MaterialExpressionAbs, -1220, 320)
+    mel.connect_material_expressions(vnorm, "", abs_n, "")
+
+    nx = mel.create_material_expression(m_pbr, unreal.MaterialExpressionComponentMask, -1040, 280)
+    nx.set_editor_property("r", True)
+    nx.set_editor_property("g", False)
+    nx.set_editor_property("b", False)
+    mel.connect_material_expressions(abs_n, "", nx, "")
+
+    nz = mel.create_material_expression(m_pbr, unreal.MaterialExpressionComponentMask, -1040, 380)
+    nz.set_editor_property("r", False)
+    nz.set_editor_property("g", False)
+    nz.set_editor_property("b", True)
+    mel.connect_material_expressions(abs_n, "", nz, "")
+
+    # Selección limpia de plano de proyección por normal dominante
+    nx_sharp = mel.create_material_expression(m_pbr, unreal.MaterialExpressionPower, -860, 280)
+    mel.connect_material_expressions(nx, "", nx_sharp, "Base")
+    p_const = mel.create_material_expression(m_pbr, unreal.MaterialExpressionConstant, -1020, 480)
+    p_const.set_editor_property("r", 8.0)
+    mel.connect_material_expressions(p_const, "", nx_sharp, "Exp")
+
+    nz_sharp = mel.create_material_expression(m_pbr, unreal.MaterialExpressionPower, -860, 380)
+    mel.connect_material_expressions(nz, "", nz_sharp, "Base")
+    mel.connect_material_expressions(p_const, "", nz_sharp, "Exp")
+
+    uv_walls = mel.create_material_expression(m_pbr, unreal.MaterialExpressionLinearInterpolate, -700, 60)
+    mel.connect_material_expressions(mask_xz, "", uv_walls, "A")
+    mel.connect_material_expressions(mask_yz, "", uv_walls, "B")
+    mel.connect_material_expressions(nx_sharp, "", uv_walls, "Alpha")
+
+    uv_final = mel.create_material_expression(m_pbr, unreal.MaterialExpressionLinearInterpolate, -540, 20)
+    mel.connect_material_expressions(uv_walls, "", uv_final, "A")
+    mel.connect_material_expressions(mask_xy, "", uv_final, "B")
+    mel.connect_material_expressions(nz_sharp, "", uv_final, "Alpha")
+
+    t_base = mel.create_material_expression(m_pbr, unreal.MaterialExpressionTextureSampleParameter2D, -340, -240)
     t_base.set_editor_property("parameter_name", "BaseColorTex")
-    mel.connect_material_expressions(uv_mul, "", t_base, "UVs")
+    mel.connect_material_expressions(uv_final, "", t_base, "UVs")
 
-    tint = mel.create_material_expression(m_pbr, unreal.MaterialExpressionVectorParameter, -400, -440)
+    tint = mel.create_material_expression(m_pbr, unreal.MaterialExpressionVectorParameter, -340, -440)
     tint.set_editor_property("parameter_name", "TintColor")
-    tint.set_editor_property("default_value", unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
+    tint.set_editor_property("default_value", unreal.LinearColor(0.85, 0.87, 0.84, 1.0))
 
-    base_mul = mel.create_material_expression(m_pbr, unreal.MaterialExpressionMultiply, -140, -240)
+    base_mul = mel.create_material_expression(m_pbr, unreal.MaterialExpressionMultiply, -120, -240)
     mel.connect_material_expressions(t_base, "RGB", base_mul, "A")
     mel.connect_material_expressions(tint, "RGB", base_mul, "B")
     mel.connect_material_property(base_mul, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
-    metallic = mel.create_material_expression(m_pbr, unreal.MaterialExpressionScalarParameter, -140, -80)
+    metallic = mel.create_material_expression(m_pbr, unreal.MaterialExpressionScalarParameter, -120, -80)
     metallic.set_editor_property("parameter_name", "MetallicValue")
     metallic.set_editor_property("default_value", 0.05)
     mel.connect_material_property(metallic, "", unreal.MaterialProperty.MP_METALLIC)
 
-    t_rough = mel.create_material_expression(m_pbr, unreal.MaterialExpressionTextureSampleParameter2D, -400, 40)
+    t_rough = mel.create_material_expression(m_pbr, unreal.MaterialExpressionTextureSampleParameter2D, -340, 40)
     t_rough.set_editor_property("parameter_name", "RoughnessTex")
     t_rough.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-    mel.connect_material_expressions(uv_mul, "", t_rough, "UVs")
+    mel.connect_material_expressions(uv_final, "", t_rough, "UVs")
     mel.connect_material_property(t_rough, "R", unreal.MaterialProperty.MP_ROUGHNESS)
 
-    t_norm = mel.create_material_expression(m_pbr, unreal.MaterialExpressionTextureSampleParameter2D, -400, 280)
+    t_norm = mel.create_material_expression(m_pbr, unreal.MaterialExpressionTextureSampleParameter2D, -340, 280)
     t_norm.set_editor_property("parameter_name", "NormalTex")
     t_norm.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
-    mel.connect_material_expressions(uv_mul, "", t_norm, "UVs")
+    mel.connect_material_expressions(uv_final, "", t_norm, "UVs")
     mel.connect_material_property(t_norm, "RGB", unreal.MaterialProperty.MP_NORMAL)
 
-    t_ao = mel.create_material_expression(m_pbr, unreal.MaterialExpressionTextureSampleParameter2D, -400, 520)
+    t_ao = mel.create_material_expression(m_pbr, unreal.MaterialExpressionTextureSampleParameter2D, -340, 520)
     t_ao.set_editor_property("parameter_name", "AOTex")
     t_ao.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
-    mel.connect_material_expressions(uv_mul, "", t_ao, "UVs")
+    mel.connect_material_expressions(uv_final, "", t_ao, "UVs")
     mel.connect_material_property(t_ao, "R", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
 
     mel.recompile_material(m_pbr)
     unreal.EditorAssetLibrary.save_loaded_asset(m_pbr)
+
+    # === 1b. M_PropPBR (para Mateo Reyes y props con UV propios y tonos PBR realistas) ===
+    m_prop = create_or_load_material("M_PropPBR")
+    p_col = mel.create_material_expression(m_prop, unreal.MaterialExpressionVectorParameter, -320, -120)
+    p_col.set_editor_property("parameter_name", "BaseColor")
+    p_col.set_editor_property("default_value", unreal.LinearColor(0.18, 0.20, 0.18, 1.0))
+    mel.connect_material_property(p_col, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+
+    p_met = mel.create_material_expression(m_prop, unreal.MaterialExpressionScalarParameter, -320, 60)
+    p_met.set_editor_property("parameter_name", "Metallic")
+    p_met.set_editor_property("default_value", 0.05)
+    mel.connect_material_property(p_met, "", unreal.MaterialProperty.MP_METALLIC)
+
+    p_rgh = mel.create_material_expression(m_prop, unreal.MaterialExpressionScalarParameter, -320, 180)
+    p_rgh.set_editor_property("parameter_name", "Roughness")
+    p_rgh.set_editor_property("default_value", 0.78)
+    mel.connect_material_property(p_rgh, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+    mel.recompile_material(m_prop)
+    unreal.EditorAssetLibrary.save_loaded_asset(m_prop)
 
     # === 2. M_SanatoriumDecal ===
     m_dec = create_or_load_material("M_SanatoriumDecal")
@@ -253,7 +330,7 @@ def build_base_materials():
 
     e_str = mel.create_material_expression(m_emi, unreal.MaterialExpressionScalarParameter, -420, 120)
     e_str.set_editor_property("parameter_name", "EmissiveStrength")
-    e_str.set_editor_property("default_value", 3.5)
+    e_str.set_editor_property("default_value", 1.6)
 
     e_mul = mel.create_material_expression(m_emi, unreal.MaterialExpressionMultiply, -180, 20)
     mel.connect_material_expressions(e_col, "RGB", e_mul, "A")
@@ -264,7 +341,7 @@ def build_base_materials():
     mel.recompile_material(m_emi)
     unreal.EditorAssetLibrary.save_loaded_asset(m_emi)
 
-    return m_pbr, m_dec, m_emi
+    return m_pbr, m_prop, m_dec, m_emi
 
 
 def create_material_instance(name, parent, tex_params=None, scalar_params=None, vec_params=None, pkg="/Game/Materials/Instances"):
@@ -291,14 +368,148 @@ def create_material_instance(name, parent, tex_params=None, scalar_params=None, 
     return mi
 
 
-def build_material_instances(m_pbr, m_dec, m_emi):
+def assign_materials_to_meshes(m_pbr, m_prop, m_emi):
+    """Asigna materiales PBR calibrados a Mateo Reyes y a todos los props del Pabellón Alpha."""
+    # Paleta realista de Mateo Reyes (coincide con los 13 slots de generate_mateo.py)
+    mateo_palette = {
+        "Skin":       ((0.46, 0.31, 0.24), 0.58, 0.0),
+        "Hair":       ((0.04, 0.028, 0.020), 0.65, 0.0),
+        "Jacket":     ((0.10, 0.13, 0.095), 0.86, 0.0),
+        "JacketDark": ((0.06, 0.08, 0.058), 0.88, 0.0),
+        "Shirt":      ((0.22, 0.21, 0.19), 0.90, 0.0),
+        "Jeans":      ((0.05, 0.068, 0.105), 0.90, 0.0),
+        "Boots":      ((0.04, 0.030, 0.024), 0.48, 0.05),
+        "Leather":    ((0.085, 0.050, 0.028), 0.46, 0.05),
+        "Lips":       ((0.32, 0.19, 0.16), 0.56, 0.0),
+        "EyeWhite":   ((0.68, 0.66, 0.63), 0.22, 0.0),
+        "Iris":       ((0.06, 0.09, 0.10), 0.16, 0.0),
+        "Metal":      ((0.24, 0.25, 0.27), 0.34, 0.88),
+        "Lens":       ((0.72, 0.68, 0.54), 0.15, 0.10),
+    }
+    mateo_mis = {}
+    for slot_key, (rgb, rough, metal) in mateo_palette.items():
+        mateo_mis[slot_key.lower()] = create_material_instance(
+            f"MI_Mateo_{slot_key}",
+            m_prop,
+            scalar_params={"Roughness": rough, "Metallic": metal},
+            vec_params={"BaseColor": unreal.LinearColor(rgb[0], rgb[1], rgb[2], 1.0)},
+            pkg="/Game/Materials/Instances/Mateo",
+        )
+
+    mateo_mesh = unreal.EditorAssetLibrary.load_asset("/Game/Characters/Mateo/SM_MateoReyes")
+    if isinstance(mateo_mesh, unreal.StaticMesh):
+        static_mats = mateo_mesh.get_editor_property("static_materials")
+        for idx, sm_slot in enumerate(static_mats):
+            sname = str(sm_slot.get_editor_property("material_slot_name")).lower()
+            chosen = mateo_mis["jacket"]
+            for key, mi_asset in mateo_mis.items():
+                if key in sname:
+                    chosen = mi_asset
+                    break
+            mateo_mesh.set_material(idx, chosen)
+        unreal.EditorAssetLibrary.save_loaded_asset(mateo_mesh)
+        unreal.log(f"[AlphaImport] Materiales PBR asignados a SM_MateoReyes ({len(static_mats)} slots).")
+
+    # Instancias para muebles, puertas, casilleros y objetos de inspección
+    mi_locker = create_material_instance(
+        "MI_MetalLocker", m_pbr,
+        tex_params={
+            "BaseColorTex": "/Game/Materials/Textures/T_rusted_metal_albedo",
+            "NormalTex": "/Game/Materials/Textures/T_rusted_metal_normal",
+            "RoughnessTex": "/Game/Materials/Textures/T_otherworld_rust_roughness",
+            "AOTex": "/Game/Materials/Textures/T_otherworld_rust_ao",
+        },
+        scalar_params={"MetallicValue": 0.55, "WorldTileSizeCm": 120.0},
+        vec_params={"TintColor": unreal.LinearColor(0.46, 0.54, 0.48, 1.0)},
+    )
+    mi_rust_prop = create_material_instance(
+        "MI_RustedProp", m_pbr,
+        tex_params={
+            "BaseColorTex": "/Game/Materials/Textures/T_otherworld_rust_albedo",
+            "NormalTex": "/Game/Materials/Textures/T_otherworld_rust_normal",
+            "RoughnessTex": "/Game/Materials/Textures/T_otherworld_rust_roughness",
+            "AOTex": "/Game/Materials/Textures/T_otherworld_rust_ao",
+        },
+        scalar_params={"MetallicValue": 0.62, "WorldTileSizeCm": 110.0},
+        vec_params={"TintColor": unreal.LinearColor(0.55, 0.48, 0.44, 1.0)},
+    )
+    mi_wood = create_material_instance(
+        "MI_WoodDesk", m_pbr,
+        tex_params={
+            "BaseColorTex": "/Game/Materials/Textures/T_bedroom_wood_albedo",
+            "NormalTex": "/Game/Materials/Textures/T_bedroom_wood_normal",
+            "RoughnessTex": "/Game/Materials/Textures/T_bedroom_wood_roughness",
+            "AOTex": "/Game/Materials/Textures/T_floor_tile_ao",
+        },
+        scalar_params={"MetallicValue": 0.02, "WorldTileSizeCm": 130.0},
+        vec_params={"TintColor": unreal.LinearColor(0.58, 0.46, 0.36, 1.0)},
+    )
+    mi_door = create_material_instance(
+        "MI_HospitalDoor", m_pbr,
+        tex_params={
+            "BaseColorTex": "/Game/Materials/Textures/T_wall_hospital_albedo",
+            "NormalTex": "/Game/Materials/Textures/T_wall_hospital_normal",
+            "RoughnessTex": "/Game/Materials/Textures/T_wall_hospital_roughness",
+            "AOTex": "/Game/Materials/Textures/T_wall_hospital_ao",
+        },
+        scalar_params={"MetallicValue": 0.22, "WorldTileSizeCm": 160.0},
+        vec_params={"TintColor": unreal.LinearColor(0.48, 0.54, 0.46, 1.0)},
+    )
+    mi_brass = create_material_instance(
+        "MI_BrassKey", m_prop,
+        scalar_params={"Roughness": 0.32, "Metallic": 0.90},
+        vec_params={"BaseColor": unreal.LinearColor(0.68, 0.52, 0.22, 1.0)},
+    )
+    mi_dark_metal = create_material_instance(
+        "MI_DarkTactical", m_prop,
+        scalar_params={"Roughness": 0.38, "Metallic": 0.72},
+        vec_params={"BaseColor": unreal.LinearColor(0.10, 0.11, 0.12, 1.0)},
+    )
+    mi_paper = create_material_instance(
+        "MI_PaperNote", m_prop,
+        scalar_params={"Roughness": 0.88, "Metallic": 0.0},
+        vec_params={"BaseColor": unreal.LinearColor(0.68, 0.62, 0.50, 1.0)},
+    )
+    mi_fluor = unreal.EditorAssetLibrary.load_asset("/Game/Materials/Instances/MI_FluorescentTube")
+
+    mesh_mat_map = {
+        "/Game/Props/Interactive/SM_DoorFrame": mi_door,
+        "/Game/Props/Interactive/SM_DoorLeaf": mi_door,
+        "/Game/Props/Interactive/SM_LockerFrame": mi_locker,
+        "/Game/Props/Interactive/SM_LockerDoor": mi_locker,
+        "/Game/Props/Interactive/SM_KeyItem": mi_brass,
+        "/Game/Props/Interactive/SM_InspectFlashlight": mi_dark_metal,
+        "/Game/Props/Interactive/SM_PocketRadio": mi_dark_metal,
+        "/Game/Props/Interactive/SM_InspectSlip407": mi_paper,
+        "/Game/Environment/PabellonAlpha/SM_HospitalDoor": mi_door,
+        "/Game/Environment/PabellonAlpha/SM_RustyLocker": mi_locker,
+        "/Game/Environment/PabellonAlpha/SM_HospitalGurney": mi_rust_prop,
+        "/Game/Environment/PabellonAlpha/SM_Wheelchair": mi_rust_prop,
+        "/Game/Environment/PabellonAlpha/SM_OldBarrel": mi_rust_prop,
+        "/Game/Environment/PabellonAlpha/SM_WallPipes": mi_rust_prop,
+        "/Game/Environment/PabellonAlpha/SM_ChainlinkFence": mi_rust_prop,
+        "/Game/Environment/PabellonAlpha/SM_WoodenDesk": mi_wood,
+        "/Game/Environment/PabellonAlpha/SM_FluorescentFixture": mi_fluor or mi_dark_metal,
+    }
+    for mesh_path, mat_inst in mesh_mat_map.items():
+        sm = unreal.EditorAssetLibrary.load_asset(mesh_path)
+        if isinstance(sm, unreal.StaticMesh) and mat_inst:
+            slots = sm.get_editor_property("static_materials")
+            for idx in range(max(1, len(slots))):
+                sm.set_material(idx, mat_inst)
+            unreal.EditorAssetLibrary.save_loaded_asset(sm)
+
+    unreal.log("[AlphaImport] Materiales PBR asignados a todas las mallas de entorno y props interactivos.")
+
+
+def build_material_instances(m_pbr, m_prop, m_dec, m_emi):
     pbr_sets = [
-        ("MI_FloorTile", "floor_tile", 0.10, 4.0, unreal.LinearColor(0.96, 0.97, 0.93, 1.0)),
-        ("MI_WallHospital", "wall_hospital", 0.06, 2.5, unreal.LinearColor(0.96, 0.97, 0.94, 1.0)),
-        ("MI_WallRust", "otherworld_rust", 0.48, 3.0, unreal.LinearColor(0.96, 0.88, 0.84, 1.0)),
-        ("MI_CeilingConcrete", "ceiling_concrete", 0.02, 3.0, unreal.LinearColor(0.88, 0.90, 0.88, 1.0)),
+        ("MI_FloorTile", "floor_tile", 0.08, 220.0, unreal.LinearColor(0.76, 0.78, 0.74, 1.0)),
+        ("MI_WallHospital", "wall_hospital", 0.04, 240.0, unreal.LinearColor(0.74, 0.77, 0.72, 1.0)),
+        ("MI_WallRust", "otherworld_rust", 0.45, 210.0, unreal.LinearColor(0.76, 0.62, 0.56, 1.0)),
+        ("MI_CeilingConcrete", "ceiling_concrete", 0.02, 260.0, unreal.LinearColor(0.62, 0.65, 0.62, 1.0)),
     ]
-    for mi_name, prefix, metal, tile, tint in pbr_sets:
+    for mi_name, prefix, metal, tile_cm, tint in pbr_sets:
         create_material_instance(
             mi_name,
             m_pbr,
@@ -308,16 +519,16 @@ def build_material_instances(m_pbr, m_dec, m_emi):
                 "RoughnessTex": f"/Game/Materials/Textures/T_{prefix}_roughness",
                 "AOTex": f"/Game/Materials/Textures/T_{prefix}_ao",
             },
-            scalar_params={"MetallicValue": metal, "UVTiling": tile},
+            scalar_params={"MetallicValue": metal, "WorldTileSizeCm": tile_cm},
             vec_params={"TintColor": tint},
         )
 
     decal_sets = [
-        ("MI_DecalPuddle", "T_decal_puddle", 0.05, 0.92),
+        ("MI_DecalPuddle", "T_decal_puddle", 0.06, 0.90),
         ("MI_DecalBlood", "T_decal_blood", 0.35, 0.88),
         ("MI_DecalStain", "T_decal_stain", 0.90, 0.78),
         ("MI_DecalStreaks", "T_decal_streaks", 0.90, 0.75),
-        ("MI_DecalPaper", "T_decal_paper", 0.85, 0.98),
+        ("MI_DecalPaper", "T_decal_paper", 0.85, 0.96),
     ]
     for mi_name, tex_name, rough, opacity in decal_sets:
         create_material_instance(
@@ -330,10 +541,11 @@ def build_material_instances(m_pbr, m_dec, m_emi):
     create_material_instance(
         "MI_FluorescentTube",
         m_emi,
-        scalar_params={"EmissiveStrength": 4.5},
-        vec_params={"EmissiveColor": unreal.LinearColor(0.84, 0.92, 0.78, 1.0)},
+        scalar_params={"EmissiveStrength": 1.6},
+        vec_params={"EmissiveColor": unreal.LinearColor(0.76, 0.86, 0.72, 1.0)},
     )
-    unreal.log("[AlphaImport] Materiales base (M_SanatoriumPBR, M_SanatoriumDecal, M_TintedEmissive) e instancias generados.")
+    assign_materials_to_meshes(m_pbr, m_prop, m_emi)
+    unreal.log("[AlphaImport] Materiales base World-Aligned PBR e instancias generados.")
 
 
 def main():
@@ -349,8 +561,8 @@ def main():
     import_textures(manifest.get("textures_ui", []), "UI Icons")
     import_audio(manifest.get("audio_wav", []))
 
-    m_pbr, m_dec, m_emi = build_base_materials()
-    build_material_instances(m_pbr, m_dec, m_emi)
+    m_pbr, m_prop, m_dec, m_emi = build_base_materials()
+    build_material_instances(m_pbr, m_prop, m_dec, m_emi)
     unreal.log("[AlphaImport] Importación headless UE5 completada con éxito.")
 
 

@@ -58,6 +58,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Alpha|Input")
 	void HandleTouchLook(FVector2D Delta);
 
+	UFUNCTION(BlueprintCallable, Category = "Alpha|Input")
+	void SetTouchLookSensitivity(float NewSensitivity) { TouchLookSensitivity = FMath::Clamp(NewSensitivity, 0.08f, 1.0f); }
+
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Alpha|Input")
+	float GetTouchLookSensitivity() const { return TouchLookSensitivity; }
+
 	UFUNCTION(BlueprintCallable, Category = "Alpha|UI")
 	void NotifyHudMessage(const FText& Message, float Duration = 3.8f);
 
@@ -140,11 +146,21 @@ private:
 	void OnLook(const FInputActionValue& Value);
 	void OnSprintStarted(const FInputActionValue& Value);
 	void OnSprintCompleted(const FInputActionValue& Value);
+	void MoveForwardAxis(float AxisValue);
+	void MoveRightAxis(float AxisValue);
+	void TurnAxis(float AxisValue);
+	void LookUpAxis(float AxisValue);
+	void OnTouchPressed(ETouchIndex::Type FingerIndex, FVector Location);
+	void OnTouchMoved(ETouchIndex::Type FingerIndex, FVector Location);
+	void OnTouchReleased(ETouchIndex::Type FingerIndex, FVector Location);
 	void UpdateInteractionTrace();
 	void ApplyFlashlightVisibility();
 
 	bool bIsFlashlightOn = true;
 	bool bInventoryOpen = false;
+	bool bTouchLooking = false;
+	ETouchIndex::Type LookFingerIndex = ETouchIndex::Touch1;
+	FVector2D LastTouchLookPos = FVector2D::ZeroVector;
 
 	UPROPERTY()
 	TObjectPtr<AActor> CurrentInteractable;

@@ -6,12 +6,14 @@
 
 class AAlphaPlayerCharacter;
 class AAlphaPreviewStage;
+class UAlphaMainMenuWidget;
 class UAlphaTouchHUDWidget;
 class UAlphaInventoryWidget;
 class UAlphaInspectModalWidget;
 
 /**
  * Gestor central de interfaz de Alpha en UE5:
+ * - Muestra el Menú Principal y Ajustes al iniciar (UAlphaMainMenuWidget).
  * - Administra el HUD táctil en pantalla (UAlphaTouchHUDWidget).
  * - Gestiona pausa/inventario a pantalla completa (ToggleInventoryMenu -> UAlphaInventoryWidget).
  * - Lanza el visor 3D 360° de objetos (OpenInspectModal -> UAlphaInspectModalWidget).
@@ -24,6 +26,12 @@ class ALPHAUE5_API AAlphaHUD : public AHUD
 
 public:
 	AAlphaHUD();
+
+	UFUNCTION(BlueprintCallable, Category = "Alpha|HUD")
+	void OpenMainMenu(bool bOpenSettings = false);
+
+	UFUNCTION(BlueprintCallable, Category = "Alpha|HUD")
+	void StartGameFromMainMenu();
 
 	UFUNCTION(BlueprintCallable, Category = "Alpha|HUD")
 	void ToggleInventoryMenu();
@@ -39,6 +47,12 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Alpha|HUD")
 	bool IsInventoryOpen() const { return bInventoryOpen; }
+
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Alpha|HUD")
+	bool IsMainMenuOpen() const { return bMainMenuOpen; }
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Alpha|UI")
+	TSubclassOf<UAlphaMainMenuWidget> MainMenuWidgetClass;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Alpha|UI")
 	TSubclassOf<UAlphaTouchHUDWidget> TouchHUDWidgetClass;
@@ -58,6 +72,9 @@ protected:
 private:
 	void EnsurePreviewStages();
 	void BindPlayerDelegates(AAlphaPlayerCharacter* Player);
+
+	UFUNCTION()
+	void HandleMainMenuPlay();
 
 	UFUNCTION()
 	void HandlePromptChanged(const FText& NewPrompt);
@@ -87,6 +104,9 @@ private:
 	void HandleFpsVisibilityChanged(bool bShowFps);
 
 	UPROPERTY()
+	TObjectPtr<UAlphaMainMenuWidget> MainMenuWidget;
+
+	UPROPERTY()
 	TObjectPtr<UAlphaTouchHUDWidget> TouchHUDWidget;
 
 	UPROPERTY()
@@ -104,6 +124,8 @@ private:
 	UPROPERTY()
 	TWeakObjectPtr<AAlphaPlayerCharacter> CachedPlayer;
 
+	bool bMainMenuOpen = false;
+	bool bHasStartedOnce = false;
 	bool bInventoryOpen = false;
 	bool bInspectOpen = false;
 };

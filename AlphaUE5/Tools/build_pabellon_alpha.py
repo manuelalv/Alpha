@@ -200,6 +200,7 @@ def spawn_fluorescent_light(pos_g, yaw_deg, color_rgb, intensity_lm, radius_cm, 
     light = spawn_actor(unreal.PointLight, g2u(pos_g[0], H_M - 0.45, pos_g[2]), label=f"{label}_Light")
     if light:
         plc = light.point_light_component
+        plc.set_intensity_units(unreal.LightUnits.LUMENS)
         plc.set_light_color(unreal.LinearColor(*color_rgb, 1.0))
         plc.set_intensity(intensity_lm)
         plc.set_attenuation_radius(radius_cm)
@@ -404,26 +405,26 @@ def build_level():
         spawn_decal((2.16, 1.8, wz - 1.2), (0.0, 180.0, 0.0), (16.0, 80.0, 120.0), "/Game/Materials/Instances/MI_DecalStreaks", f"Decal_StreaksE_{idx}")
 
     # =========================================================================
-    # ILUMINACIÓN FLUORESCENTE, NIEBLA DENSA, POST-PROCESADO Y PLAYERSTART
+    # ILUMINACIÓN FLUORESCENTE CALIBRADA (LÚMENES), NIEBLA OSCURA Y EXPOSICIÓN
     # =========================================================================
-    spawn_fluorescent_light((0.0, 0.0, 6.0), 90.0, (0.84, 0.92, 0.76), 1600.0, 920.0, "Fluor_Corridor_S")
-    spawn_fluorescent_light((0.0, 0.0, -2.0), 90.0, (0.78, 0.88, 0.72), 1250.0, 900.0, "Fluor_Corridor_M")
-    spawn_fluorescent_light((0.0, 0.0, -17.5), 90.0, (0.95, 0.54, 0.28), 2100.0, 950.0, "Fluor_Corridor_N")
-    spawn_fluorescent_light((5.8, 0.0, 7.1), 0.0, (0.80, 0.90, 0.84), 1500.0, 880.0, "Fluor_Infirmary")
-    spawn_fluorescent_light((-6.2, 0.0, 0.0), 0.0, (0.76, 0.84, 0.78), 1400.0, 880.0, "Fluor_Archives")
-    spawn_fluorescent_light((-5.8, 0.0, -10.4), 0.0, (0.88, 0.78, 0.64), 1400.0, 850.0, "Fluor_Room407")
-    spawn_fluorescent_light((7.4, 0.0, -10.0), 0.0, (0.96, 0.34, 0.16), 2400.0, 1000.0, "Fluor_Isolation")
+    spawn_fluorescent_light((0.0, 0.0, 6.0), 90.0, (0.76, 0.86, 0.72), 210.0, 820.0, "Fluor_Corridor_S")
+    spawn_fluorescent_light((0.0, 0.0, -2.0), 90.0, (0.72, 0.82, 0.68), 165.0, 800.0, "Fluor_Corridor_M")
+    spawn_fluorescent_light((0.0, 0.0, -17.5), 90.0, (0.92, 0.48, 0.24), 250.0, 860.0, "Fluor_Corridor_N")
+    spawn_fluorescent_light((5.8, 0.0, 7.1), 0.0, (0.74, 0.86, 0.80), 195.0, 780.0, "Fluor_Infirmary")
+    spawn_fluorescent_light((-6.2, 0.0, 0.0), 0.0, (0.70, 0.78, 0.72), 185.0, 780.0, "Fluor_Archives")
+    spawn_fluorescent_light((-5.8, 0.0, -10.4), 0.0, (0.84, 0.74, 0.60), 190.0, 760.0, "Fluor_Room407")
+    spawn_fluorescent_light((7.4, 0.0, -10.0), 0.0, (0.94, 0.30, 0.14), 280.0, 880.0, "Fluor_Isolation")
 
-    # Niebla exponencial densa estilo Silent Hill
+    # Niebla exponencial oscura estilo Silent Hill (evita velo blanco brillante)
     fog = spawn_actor(unreal.ExponentialHeightFog, g2u(0.0, 1.5, -5.0), label="Fog_SilentHill")
     if fog:
         fc = fog.component
-        fc.set_fog_density(0.045)
-        fc.set_fog_inscattering_color(unreal.LinearColor(0.14, 0.16, 0.15, 1.0))
-        fc.set_fog_max_opacity(0.92)
-        fc.set_start_distance(120.0)
+        fc.set_fog_density(0.020)
+        fc.set_fog_inscattering_color(unreal.LinearColor(0.040, 0.055, 0.052, 1.0))
+        fc.set_fog_max_opacity(0.86)
+        fc.set_start_distance(160.0)
 
-    # PostProcessVolume ilimitado con exposición bloqueada (evita que UE5 aclare la oscuridad)
+    # PostProcessVolume ilimitado con exposición bloqueada y bloom controlado
     ppv = spawn_actor(unreal.PostProcessVolume, g2u(0.0, 1.5, -5.0), label="PPV_HorrorExposureLock")
     if ppv:
         ppv.set_editor_property("unbound", True)
@@ -432,19 +433,19 @@ def build_level():
         settings.set_editor_property("override_auto_exposure_max_brightness", True)
         settings.set_editor_property("auto_exposure_min_brightness", 1.0)
         settings.set_editor_property("auto_exposure_max_brightness", 1.0)
+        settings.set_editor_property("override_auto_exposure_bias", True)
+        settings.set_editor_property("auto_exposure_bias", -0.35)
+        settings.set_editor_property("override_bloom_intensity", True)
+        settings.set_editor_property("bloom_intensity", 0.35)
         settings.set_editor_property("override_vignette_intensity", True)
         settings.set_editor_property("vignette_intensity", 0.58)
         ppv.set_editor_property("settings", settings)
-
-    # Sondas de reflejo para charcos y metales
-    for idx, (rx, rz) in enumerate([(0.0, -3.0), (-5.8, 0.0), (6.0, -10.0)]):
-        spawn_actor(unreal.BoxReflectionCapture, g2u(rx, 1.6, rz), label=f"ReflProbe_{idx}")
 
     # PlayerStart en el extremo sur del Pasillo Central mirando hacia el Norte (-Z Godot -> +Y UE5)
     spawn_actor(unreal.PlayerStart, g2u(0.0, 0.95, 9.6), unreal.Rotator(0.0, 90.0, 0.0), "PlayerStart_PabellonAlpha")
 
     level_subsys.save_current_level()
-    unreal.log(f"[AlphaMap] Mapa {MAP_PATH} construido y guardado con 5 salas, puertas, 9 casilleros y llaves.")
+    unreal.log(f"[AlphaMap] Mapa {MAP_PATH} construido y guardado con iluminación calibrada, 5 salas, puertas, 9 casilleros y llaves.")
 
 
 if __name__ == "__main__":

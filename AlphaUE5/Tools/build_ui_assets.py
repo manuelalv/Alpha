@@ -65,58 +65,27 @@ def build_film_grain_vignette_material():
 
     center_col = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -420, -260)
     center_col.set_editor_property("parameter_name", "CenterColor")
-    center_col.set_editor_property("default_value", unreal.LinearColor(0.090, 0.104, 0.102, 1.0))
+    center_col.set_editor_property("default_value", unreal.LinearColor(0.055, 0.068, 0.068, 1.0))
 
     edge_col = mel.create_material_expression(mat, unreal.MaterialExpressionVectorParameter, -420, -140)
     edge_col.set_editor_property("parameter_name", "EdgeColor")
-    edge_col.set_editor_property("default_value", unreal.LinearColor(0.008, 0.010, 0.011, 1.0))
+    edge_col.set_editor_property("default_value", unreal.LinearColor(0.008, 0.010, 0.012, 1.0))
 
     vig_lerp = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -80, -140)
     mel.connect_material_expressions(center_col, "RGB", vig_lerp, "A")
     mel.connect_material_expressions(edge_col, "RGB", vig_lerp, "B")
     mel.connect_material_expressions(vig_alpha, "", vig_lerp, "Alpha")
 
-    # Subtle animated film grain using native Time + Sine + Frac
-    time_node = mel.create_material_expression(mat, unreal.MaterialExpressionTime, -720, 240)
-    grain_scale = mel.create_material_expression(mat, unreal.MaterialExpressionConstant2Vector, -720, 340)
-    grain_scale.set_editor_property("r", 129.898)
-    grain_scale.set_editor_property("g", 782.330)
+    mel.connect_material_property(vig_lerp, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
-    grain_dot = mel.create_material_expression(mat, unreal.MaterialExpressionDotProduct, -540, 280)
-    mel.connect_material_expressions(uv, "", grain_dot, "A")
-    mel.connect_material_expressions(grain_scale, "", grain_dot, "B")
-
-    grain_anim = mel.create_material_expression(mat, unreal.MaterialExpressionAdd, -400, 260)
-    mel.connect_material_expressions(grain_dot, "", grain_anim, "A")
-    mel.connect_material_expressions(time_node, "", grain_anim, "B")
-
-    grain_sin = mel.create_material_expression(mat, unreal.MaterialExpressionSine, -260, 260)
-    mel.connect_material_expressions(grain_anim, "", grain_sin, "")
-
-    grain_param = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -260, 380)
-    grain_param.set_editor_property("parameter_name", "GrainIntensity")
-    grain_param.set_editor_property("default_value", 0.014)
-
-    grain_mul = mel.create_material_expression(mat, unreal.MaterialExpressionMultiply, -100, 280)
-    mel.connect_material_expressions(grain_sin, "", grain_mul, "A")
-    mel.connect_material_expressions(grain_param, "", grain_mul, "B")
-
-    final_col = mel.create_material_expression(mat, unreal.MaterialExpressionAdd, 80, -40)
-    mel.connect_material_expressions(vig_lerp, "", final_col, "A")
-    mel.connect_material_expressions(grain_mul, "", final_col, "B")
-
-    final_sat = mel.create_material_expression(mat, unreal.MaterialExpressionSaturate, 220, -40)
-    mel.connect_material_expressions(final_col, "", final_sat, "")
-    mel.connect_material_property(final_sat, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-
-    opacity = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, 80, 160)
+    opacity = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, 80, 120)
     opacity.set_editor_property("parameter_name", "BackdropOpacity")
     opacity.set_editor_property("default_value", 0.985)
     mel.connect_material_property(opacity, "", unreal.MaterialProperty.MP_OPACITY)
 
     mel.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
-    unreal.log(f"[AlphaUI] Material creado: {full_path}")
+    unreal.log(f"[AlphaUI] Material creado (viñeta oscura limpia sin moiré): {full_path}")
     return mat
 
 
@@ -200,6 +169,14 @@ def build_mateo_preview_stage_bp(rt_asset):
                 pm = cdo.get_editor_property("preview_mesh")
                 if mateo_mesh and pm:
                     pm.set_static_mesh(mateo_mesh)
+                for light_prop, lumens in (("key_light", 320.0), ("rim_light", 150.0), ("fill_light", 65.0)):
+                    try:
+                        lc = cdo.get_editor_property(light_prop)
+                        if lc:
+                            lc.set_intensity_units(unreal.LightUnits.LUMENS)
+                            lc.set_intensity(lumens)
+                    except Exception:
+                        pass
         unreal.BlueprintEditorLibrary.compile_blueprint(bp)
         unreal.EditorAssetLibrary.save_loaded_asset(bp)
         unreal.log(f"[AlphaUI] Escena de captura 3D lista: {full_path} -> RT_MateoPreview")

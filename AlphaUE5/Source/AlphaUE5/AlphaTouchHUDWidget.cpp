@@ -1,4 +1,5 @@
 #include "AlphaTouchHUDWidget.h"
+#include "AlphaHUD.h"
 #include "AlphaInventoryComponent.h"
 #include "AlphaPlayerCharacter.h"
 #include "Blueprint/WidgetTree.h"
@@ -7,6 +8,7 @@
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/TextBlock.h"
+#include "GameFramework/PlayerController.h"
 #include "Styling/CoreStyle.h"
 
 void UAlphaTouchHUDWidget::NativeOnInitialized()
@@ -144,8 +146,8 @@ void UAlphaTouchHUDWidget::EnsureDefaultLayout()
 		if (UCanvasPanelSlot* Slot = Root->AddChildToCanvas(FpsTextBlock))
 		{
 			Slot->SetAnchors(FAnchors(1.0f, 0.0f, 1.0f, 0.0f));
-			Slot->SetPosition(FVector2D(-170.0f, 22.0f));
-			Slot->SetSize(FVector2D(90.0f, 22.0f));
+			Slot->SetPosition(FVector2D(-364.0f, 24.0f));
+			Slot->SetSize(FVector2D(96.0f, 22.0f));
 		}
 	}
 
@@ -172,8 +174,14 @@ void UAlphaTouchHUDWidget::EnsureDefaultLayout()
 	if (!BtnInventory)
 	{
 		BtnInventory = CreateTouchButton(Root, TEXT("BtnInventory"), TEXT("MALETIN"),
-			FVector2D(1.0f, 0.0f), FVector2D(-138.0f, 18.0f), FVector2D(112.0f, 44.0f),
-			FLinearColor(0.16f, 0.12f, 0.10f, 0.84f));
+			FVector2D(1.0f, 0.0f), FVector2D(-132.0f, 18.0f), FVector2D(112.0f, 44.0f),
+			FLinearColor(0.16f, 0.12f, 0.10f, 0.88f));
+	}
+	if (!BtnSettings)
+	{
+		BtnSettings = CreateTouchButton(Root, TEXT("BtnSettings"), TEXT("AJUSTES"),
+			FVector2D(1.0f, 0.0f), FVector2D(-256.0f, 18.0f), FVector2D(112.0f, 44.0f),
+			FLinearColor(0.11f, 0.13f, 0.14f, 0.88f));
 	}
 
 	bLayoutBuilt = true;
@@ -201,6 +209,10 @@ void UAlphaTouchHUDWidget::WireButtonDelegates()
 	if (BtnInventory)
 	{
 		BtnInventory->OnClicked.AddDynamic(this, &UAlphaTouchHUDWidget::HandleInventoryClicked);
+	}
+	if (BtnSettings)
+	{
+		BtnSettings->OnClicked.AddDynamic(this, &UAlphaTouchHUDWidget::HandleSettingsClicked);
 	}
 	bButtonsWired = true;
 }
@@ -364,5 +376,16 @@ void UAlphaTouchHUDWidget::HandleInventoryClicked()
 	if (OwnerPlayer.IsValid())
 	{
 		OwnerPlayer->ToggleInventory();
+	}
+}
+
+void UAlphaTouchHUDWidget::HandleSettingsClicked()
+{
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		if (AAlphaHUD* Hud = Cast<AAlphaHUD>(PC->GetHUD()))
+		{
+			Hud->OpenMainMenu(true);
+		}
 	}
 }

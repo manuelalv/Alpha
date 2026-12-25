@@ -33,13 +33,13 @@ AAlphaPreviewStage::AAlphaPreviewStage()
 	SceneCapture->bCaptureOnMovement = false;
 	SceneCapture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
 
-	// Iluminación dramática lateral de 3 puntos estilo menú RE4 Remake
+	// Iluminación dramática lateral de 3 puntos estilo menú RE4 Remake (calibrada para Mobile HDR)
 	KeyLight = CreateDefaultSubobject<USpotLightComponent>(TEXT("KeyLight"));
 	KeyLight->SetupAttachment(RootPivot);
 	KeyLight->SetRelativeLocation(FVector(150.0f, -210.0f, 230.0f));
 	KeyLight->SetRelativeRotation(FRotator(-34.0f, 125.0f, 0.0f));
 	KeyLight->SetIntensityUnits(ELightUnits::Lumens);
-	KeyLight->SetIntensity(24000.0f);
+	KeyLight->SetIntensity(320.0f);
 	KeyLight->SetAttenuationRadius(700.0f);
 	KeyLight->SetOuterConeAngle(48.0f);
 	KeyLight->SetLightColor(FLinearColor(1.0f, 0.92f, 0.80f));
@@ -49,7 +49,7 @@ AAlphaPreviewStage::AAlphaPreviewStage()
 	RimLight->SetupAttachment(RootPivot);
 	RimLight->SetRelativeLocation(FVector(-160.0f, 150.0f, 175.0f));
 	RimLight->SetIntensityUnits(ELightUnits::Lumens);
-	RimLight->SetIntensity(11000.0f);
+	RimLight->SetIntensity(150.0f);
 	RimLight->SetAttenuationRadius(600.0f);
 	RimLight->SetLightColor(FLinearColor(0.45f, 0.76f, 0.72f));
 	RimLight->SetCastShadows(false);
@@ -58,7 +58,7 @@ AAlphaPreviewStage::AAlphaPreviewStage()
 	FillLight->SetupAttachment(RootPivot);
 	FillLight->SetRelativeLocation(FVector(-130.0f, -150.0f, 90.0f));
 	FillLight->SetIntensityUnits(ELightUnits::Lumens);
-	FillLight->SetIntensity(4500.0f);
+	FillLight->SetIntensity(65.0f);
 	FillLight->SetAttenuationRadius(500.0f);
 	FillLight->SetLightColor(FLinearColor(0.76f, 0.58f, 0.44f));
 	FillLight->SetCastShadows(false);
