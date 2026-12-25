@@ -1,3 +1,4 @@
+using System.IO;
 using UnrealBuildTool;
 
 public class AlphaUE5 : ModuleRules
@@ -18,5 +19,10 @@ public class AlphaUE5 : ModuleRules
 			"SlateCore",
 			"RenderCore"
 		});
+
+		if (Target.Platform == UnrealTargetPlatform.Android)
+		{
+			AdditionalPropertiesForReceipt.Add("AndroidPlugin", Path.Combine(ModuleDirectory, "AlphaAndroid_UPL.xml"));
+		}
 	}
 }

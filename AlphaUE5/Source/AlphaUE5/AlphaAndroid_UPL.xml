@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root xmlns:android="http://schemas.android.com/apk/res/android">
+  <init>
+    <log text="AlphaAndroid_UPL: Removing deprecated WRITE_EXTERNAL_STORAGE startup permission for Android 13+/API 34 compatibility."/>
+  </init>
+  <androidManifestUpdates>
+    <!-- Remove deprecated WRITE_EXTERNAL_STORAGE (removed in Android 13+ / API 33+) -->
+    <removePermission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+    <removePermission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+    <!-- Clear StartupPermissions metadata so SplashActivity never blocks on removed Storage permission -->
+    <loopElements tag="meta-data">
+      <setStringFromAttribute result="MetaName" tag="$" name="android:name"/>
+      <setBoolIsEqual result="IsStartupPerm" arg1="$S(MetaName)" arg2="com.epicgames.unreal.GameActivity.StartupPermissions"/>
+      <if condition="IsStartupPerm">
+        <true>
+          <addAttribute tag="$" name="android:value" value=""/>
+        </true>
+      </if>
+    </loopElements>
+  </androidManifestUpdates>
+</root>

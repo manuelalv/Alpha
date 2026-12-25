@@ -2,13 +2,19 @@
 
 Registro oficial de compilación de la migración de **Alpha** desde Godot 4.8 a **Unreal Engine 5.4.4 (C++ / UMG / Blueprints)**.
 
-## Artefacto APK generado
-- **Archivo local:** `downloads/Alpha-v0.7.0-ue5.apk` (también en `AlphaUE5/Build/Android/AlphaUE5-arm64.apk`)
+## Hotfix v0.7.1-ue5 (Android 13/14/15 — Fix permiso `Storage`)
+- **Archivo local:** `downloads/Alpha-v0.7.1-ue5.apk` (también en `AlphaUE5/Build/Android/AlphaUE5-arm64.apk`)
+- **Descarga directa (Google Drive):** https://drive.google.com/file/d/11X3BF3vHbyRv7Ss5LkWPyANs235C4Ugx/view
+- **Tamaño:** `167 MB` (`versionCode: 8`, `versionName: 0.7.1-ue5`)
+- **SHA-256:** `349e9d602d461456075c43708d36bb06198c117650cea1cdc751fd53a6c245f6`
+- **Corrección aplicada:** Se eliminó el permiso obsoleto `WRITE_EXTERNAL_STORAGE` (removido en Android 13+ / API 33+) y se limpió `com.epicgames.unreal.GameActivity.StartupPermissions` mediante `AlphaAndroid_UPL.xml` + `bUseExternalFilesDir=True`, evitando el bucle de *"Permission Required: Storage"* en `SplashActivity`.
+
+## Artefacto APK anterior (v0.7.0-ue5)
+- **Archivo local:** `downloads/Alpha-v0.7.0-ue5.apk`
 - **Descarga directa (Google Drive):** https://drive.google.com/file/d/1pAYpN_s1Gcy0lIr6Rp3WxgCkJugCzGh-/view
-- **Tamaño:** `167 MB` (`174,132,175 bytes` — excede el límite de `100 MB` de GitHub, por lo que se hospeda en Google Drive y no en blobs Git)
+- **Tamaño:** `167 MB` (`174,132,175 bytes`)
 - **SHA-256:** `7f3e0b73fbdd1fdef976ef8a99b43b1cdafd0676849770c7cf3c97967988cc51`
 - **Package ID:** `com.manuelalv.alpha`
-- **Version:** `0.7.0-ue5` (`versionCode: 7`)
 - **ABI / Gráficos:** `arm64-v8a`, Vulkan Mobile HDR (`ASTC`), `SensorLandscape`, `minSdkVersion: 29`, `targetSdkVersion: 34`
 - **Empaquetado autónomo:** `bPackageDataInsideApk=True` (`lib/arm64-v8a/libUnreal.so` + `assets/main.obb.png` de `37.7 MB` integrados dentro del `.apk`, sin OBB externo)
 
