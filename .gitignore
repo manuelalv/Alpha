@@ -3,10 +3,11 @@
 .import/
 *.translation
 
-# Build outputs (APKs are published in GitHub Releases)
+# Build outputs (APKs are published in GitHub Releases / Google Drive)
 build/
 *.apk
 !downloads/*.apk
+downloads/*-ue5.apk
 *.aab
 *.idsig
 
@@ -18,3 +19,13 @@ Thumbs.db
 __pycache__/
 *.pyc
 *.blend1
+
+# Unreal Engine 5 build caches & local artifacts
+AlphaUE5/Intermediate/
+AlphaUE5/Saved/
+AlphaUE5/Binaries/
+AlphaUE5/DerivedDataCache/
+AlphaUE5/Build/
+*.cookies.txt
+*cookies*.txt
+

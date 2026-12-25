@@ -1,0 +1,572 @@
+{
+  "schema": "alpha_ue5_import_manifest_v1",
+  "ue5_target_version": "5.4",
+  "units": "centimeters (1.0m = 100.0cm, FBX UnitScaleFactor = 1.0)",
+  "smoothing": "FACE",
+  "hinge_pivots_cm": {
+    "locker_door_socket_on_frame": {
+      "socket": "SOCKET_DoorHinge",
+      "front_offset_cm": 25.6,
+      "left_offset_cm": -26.0,
+      "open_yaw_deg": -104.0,
+      "godot_reference": "z = +0.256m -> +25.6cm"
+    },
+    "door_leaf_socket_on_frame": {
+      "socket": "SOCKET_DoorHinge",
+      "left_offset_cm": -54.0,
+      "open_yaw_deg": 92.0
+    }
+  },
+  "models": [
+    {
+      "source_glb": "mateo_character.glb",
+      "fbx_relpath": "RawAssets/Models/Characters/Mateo/SM_MateoReyes.fbx",
+      "ue_content_path": "/Game/Characters/Mateo",
+      "dimensions_cm": [
+        59.21,
+        28.42,
+        182.43
+      ],
+      "sockets_cm": [],
+      "pivot_note": "Base centered at (0,0,0)"
+    },
+    {
+      "source_glb": "locker_frame.glb",
+      "fbx_relpath": "RawAssets/Models/Props/Interactive/SM_LockerFrame.fbx",
+      "ue_content_path": "/Game/Props/Interactive",
+      "dimensions_cm": [
+        62.0,
+        54.0,
+        204.5
+      ],
+      "sockets_cm": [
+        {
+          "name": "SOCKET_DoorHinge",
+          "location_cm": [
+            -26.0,
+            -25.6,
+            0.0
+          ]
+        },
+        {
+          "name": "SOCKET_HiddenItem",
+          "location_cm": [
+            2.0,
+            -4.0,
+            101.0
+          ]
+        }
+      ],
+      "pivot_note": "Base centered at (0,0,0)"
+    },
+    {
+      "source_glb": "locker_door.glb",
+      "fbx_relpath": "RawAssets/Models/Props/Interactive/SM_LockerDoor.fbx",
+      "ue_content_path": "/Game/Props/Interactive",
+      "dimensions_cm": [
+        52.0,
+        7.75,
+        188.0
+      ],
+      "sockets_cm": [],
+      "pivot_note": "Left hinge at local origin (0,0,0)"
+    },
+    {
+      "source_glb": "door_frame.glb",
+      "fbx_relpath": "RawAssets/Models/Props/Interactive/SM_DoorFrame.fbx",
+      "ue_content_path": "/Game/Props/Interactive",
+      "dimensions_cm": [
+        132.0,
+        28.0,
+        237.0
+      ],
+      "sockets_cm": [
+        {
+          "name": "SOCKET_DoorHinge",
+          "location_cm": [
+            -54.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "pivot_note": "Base centered at (0,0,0)"
+    },
+    {
+      "source_glb": "door_leaf.glb",
+      "fbx_relpath": "RawAssets/Models/Props/Interactive/SM_DoorLeaf.fbx",
+      "ue_content_path": "/Game/Props/Interactive",
+      "dimensions_cm": [
+        108.0,
+        18.75,
+        220.0
+      ],
+      "sockets_cm": [],
+      "pivot_note": "Left hinge at local origin (0,0,0)"
+    },
+    {
+      "source_glb": "inspect_flashlight.glb",
+      "fbx_relpath": "RawAssets/Models/Props/Interactive/SM_InspectFlashlight.fbx",
+      "ue_content_path": "/Game/Props/Interactive",
+      "dimensions_cm": [
+        34.8,
+        11.0,
+        10.89
+      ],
+      "sockets_cm": [],
+      "pivot_note": "Base centered at (0,0,0)"
+    },
+    {
+      "source_glb": "inspect_slip407.glb",
+      "fbx_relpath": "RawAssets/Models/Props/Interactive/SM_InspectSlip407.fbx",
+      "ue_content_path": "/Game/Props/Interactive",
+      "dimensions_cm": [
+        28.0,
+        1.5,
+        36.0
+      ],
+      "sockets_cm": [],
+      "pivot_note": "Base centered at (0,0,0)"
+    },
+    {
+      "source_glb": "rusty_locker.glb",
+      "fbx_relpath": "RawAssets/Models/Environment/SM_RustyLocker.fbx",
+      "ue_content_path": "/Game/Environment/PabellonAlpha",
+      "dimensions_cm": [
+        60.0,
+        62.76,
+        202.5
+      ],
+      "sockets_cm": [],
+      "pivot_note": "Base centered at (0,0,0)"
+    },
+    {
+      "source_glb": "chainlink_fence.glb",
+      "fbx_relpath": "RawAssets/Models/Environment/SM_ChainlinkFence.fbx",
+      "ue_content_path": "/Game/Environment/PabellonAlpha",
+      "dimensions_cm": [
+        332.23,
+        18.0,
+        274.9
+      ],
+      "sockets_cm": [],
+      "pivot_note": "Base centered at (0,0,0)"
+    },
+    {
+      "source_glb": "old_barrel.glb",
+      "fbx_relpath": "RawAssets/Models/Environment/SM_OldBarrel.fbx",
+      "ue_content_path": "/Game/Environment/PabellonAlpha",
+      "dimensions_cm": [
+        64.8,
+        64.8,
+        94.5
+      ],
+      "sockets_cm": [],
+      "pivot_note": "Base centered at (0,0,0)"
+    },
+    {
+      "source_glb": "pocket_radio.glb",
+      "fbx_relpath": "RawAssets/Models/Props/Interactive/SM_PocketRadio.fbx",
+      "ue_content_path": "/Game/Props/Interactive",
+      "dimensions_cm": [
+        36.0,
+        16.3,
+        56.65
+      ],
+      "sockets_cm": [],
+      "pivot_note": "Base centered at (0,0,0)"
+    },
+    {
+      "source_glb": "hospital_door.glb",
+      "fbx_relpath": "RawAssets/Models/Environment/SM_HospitalDoor.fbx",
+      "ue_content_path": "/Game/Environment/PabellonAlpha",
+      "dimensions_cm": [
+        130.0,
+        26.0,
+        232.0
+      ],
+      "sockets_cm": [],
+      "pivot_note": "Base centered at (0,0,0)"
+    },
+    {
+      "source_glb": "key_item.glb",
+      "fbx_relpath": "RawAssets/Models/Props/Interactive/SM_KeyItem.fbx",
+      "ue_content_path": "/Game/Props/Interactive",
+      "dimensions_cm": [
+        27.41,
+        6.58,
+        44.3
+      ],
+      "sockets_cm": [],
+      "pivot_note": "Base centered at (0,0,0)"
+    },
+    {
+      "source_glb": "fluorescent_fixture.glb",
+      "fbx_relpath": "RawAssets/Models/Environment/SM_FluorescentFixture.fbx",
+      "ue_content_path": "/Game/Environment/PabellonAlpha",
+      "dimensions_cm": [
+        150.0,
+        26.0,
+        32.09
+      ],
+      "sockets_cm": [],
+      "pivot_note": "Base centered at (0,0,0)"
+    },
+    {
+      "source_glb": "stalker_entity.glb",
+      "fbx_relpath": "RawAssets/Models/Characters/SM_StalkerEntity.fbx",
+      "ue_content_path": "/Game/Characters",
+      "dimensions_cm": [
+        79.98,
+        55.75,
+        201.39
+      ],
+      "sockets_cm": [],
+      "pivot_note": "Base centered at (0,0,0)"
+    },
+    {
+      "source_glb": "wheelchair.glb",
+      "fbx_relpath": "RawAssets/Models/Environment/SM_Wheelchair.fbx",
+      "ue_content_path": "/Game/Environment/PabellonAlpha",
+      "dimensions_cm": [
+        63.4,
+        84.2,
+        104.8
+      ],
+      "sockets_cm": [],
+      "pivot_note": "Base centered at (0,0,0)"
+    },
+    {
+      "source_glb": "hospital_gurney.glb",
+      "fbx_relpath": "RawAssets/Models/Environment/SM_HospitalGurney.fbx",
+      "ue_content_path": "/Game/Environment/PabellonAlpha",
+      "dimensions_cm": [
+        81.2,
+        192.0,
+        107.1
+      ],
+      "sockets_cm": [],
+      "pivot_note": "Base centered at (0,0,0)"
+    },
+    {
+      "source_glb": "wooden_desk.glb",
+      "fbx_relpath": "RawAssets/Models/Environment/SM_WoodenDesk.fbx",
+      "ue_content_path": "/Game/Environment/PabellonAlpha",
+      "dimensions_cm": [
+        138.0,
+        74.25,
+        81.7
+      ],
+      "sockets_cm": [],
+      "pivot_note": "Base centered at (0,0,0)"
+    },
+    {
+      "source_glb": "wall_pipes.glb",
+      "fbx_relpath": "RawAssets/Models/Environment/SM_WallPipes.fbx",
+      "ue_content_path": "/Game/Environment/PabellonAlpha",
+      "dimensions_cm": [
+        360.0,
+        16.5,
+        109.0
+      ],
+      "sockets_cm": [],
+      "pivot_note": "Base centered at (0,0,0)"
+    }
+  ],
+  "textures_pbr": [
+    {
+      "file": "RawAssets/Textures/PBR/T_bedroom_wall_albedo.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Default",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_bedroom_wall_normal.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Normalmap",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_bedroom_wood_albedo.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Default",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_bedroom_wood_normal.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Normalmap",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_bedroom_wood_roughness.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Masks",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_ceiling_concrete_albedo.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Default",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_ceiling_concrete_ao.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Masks",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_ceiling_concrete_normal.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Normalmap",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_ceiling_concrete_roughness.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Masks",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_floor_tile_albedo.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Default",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_floor_tile_ao.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Masks",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_floor_tile_height.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Masks",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_floor_tile_normal.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Normalmap",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_floor_tile_roughness.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Masks",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_fog_wisp.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Default",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_otherworld_rust_albedo.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Default",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_otherworld_rust_ao.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Masks",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_otherworld_rust_height.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Masks",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_otherworld_rust_normal.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Normalmap",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_otherworld_rust_roughness.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Masks",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_rusted_metal_albedo.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Default",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_rusted_metal_normal.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Normalmap",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_wall_hospital_albedo.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Default",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_wall_hospital_ao.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Masks",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_wall_hospital_height.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Masks",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_wall_hospital_normal.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Normalmap",
+      "srgb": false
+    },
+    {
+      "file": "RawAssets/Textures/PBR/T_wall_hospital_roughness.png",
+      "ue_content_path": "/Game/Materials/Textures",
+      "compression": "TC_Masks",
+      "srgb": false
+    }
+  ],
+  "textures_decals": [
+    {
+      "file": "RawAssets/Textures/Decals/T_decal_blood.png",
+      "ue_content_path": "/Game/Materials/Decals",
+      "compression": "TC_Default",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/Decals/T_decal_hazard.png",
+      "ue_content_path": "/Game/Materials/Decals",
+      "compression": "TC_Default",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/Decals/T_decal_paper.png",
+      "ue_content_path": "/Game/Materials/Decals",
+      "compression": "TC_Default",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/Decals/T_decal_puddle.png",
+      "ue_content_path": "/Game/Materials/Decals",
+      "compression": "TC_Default",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/Decals/T_decal_stain.png",
+      "ue_content_path": "/Game/Materials/Decals",
+      "compression": "TC_Default",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/Decals/T_decal_streaks.png",
+      "ue_content_path": "/Game/Materials/Decals",
+      "compression": "TC_Default",
+      "srgb": true
+    }
+  ],
+  "textures_ui": [
+    {
+      "file": "RawAssets/Textures/UI/T_UI_item_map.png",
+      "ue_content_path": "/Game/UI/Inventory",
+      "compression": "TC_UserInterface2D",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/UI/T_UI_r_flashlight.png",
+      "ue_content_path": "/Game/UI/Inventory",
+      "compression": "TC_UserInterface2D",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/UI/T_UI_r_key_407.png",
+      "ue_content_path": "/Game/UI/Inventory",
+      "compression": "TC_UserInterface2D",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/UI/T_UI_r_key_archives.png",
+      "ue_content_path": "/Game/UI/Inventory",
+      "compression": "TC_UserInterface2D",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/UI/T_UI_r_key_isolation.png",
+      "ue_content_path": "/Game/UI/Inventory",
+      "compression": "TC_UserInterface2D",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/UI/T_UI_r_radio.png",
+      "ue_content_path": "/Game/UI/Inventory",
+      "compression": "TC_UserInterface2D",
+      "srgb": true
+    },
+    {
+      "file": "RawAssets/Textures/UI/T_UI_r_slip407.png",
+      "ue_content_path": "/Game/UI/Inventory",
+      "compression": "TC_UserInterface2D",
+      "srgb": true
+    }
+  ],
+  "audio_wav": [
+    {
+      "file": "RawAssets/Audio/Mixkit/SFX_ambient_drone.wav",
+      "ue_content_path": "/Game/Audio/Mixkit"
+    },
+    {
+      "file": "RawAssets/Audio/Mixkit/SFX_distant_thud.wav",
+      "ue_content_path": "/Game/Audio/Mixkit"
+    },
+    {
+      "file": "RawAssets/Audio/Mixkit/SFX_door_creak.wav",
+      "ue_content_path": "/Game/Audio/Mixkit"
+    },
+    {
+      "file": "RawAssets/Audio/Mixkit/SFX_door_locked.wav",
+      "ue_content_path": "/Game/Audio/Mixkit"
+    },
+    {
+      "file": "RawAssets/Audio/Mixkit/SFX_flashlight_click.wav",
+      "ue_content_path": "/Game/Audio/Mixkit"
+    },
+    {
+      "file": "RawAssets/Audio/Mixkit/SFX_footstep.wav",
+      "ue_content_path": "/Game/Audio/Mixkit"
+    },
+    {
+      "file": "RawAssets/Audio/Mixkit/SFX_key_pickup.wav",
+      "ue_content_path": "/Game/Audio/Mixkit"
+    },
+    {
+      "file": "RawAssets/Audio/Mixkit/SFX_locker_open.wav",
+      "ue_content_path": "/Game/Audio/Mixkit"
+    },
+    {
+      "file": "RawAssets/Audio/Mixkit/SFX_radio_static.wav",
+      "ue_content_path": "/Game/Audio/Mixkit"
+    },
+    {
+      "file": "RawAssets/Audio/Mixkit/SFX_room_silence.wav",
+      "ue_content_path": "/Game/Audio/Mixkit"
+    },
+    {
+      "file": "RawAssets/Audio/Mixkit/SFX_siren_distant.wav",
+      "ue_content_path": "/Game/Audio/Mixkit"
+    },
+    {
+      "file": "RawAssets/Audio/Mixkit/SFX_water_drip.wav",
+      "ue_content_path": "/Game/Audio/Mixkit"
+    }
+  ]
+}
