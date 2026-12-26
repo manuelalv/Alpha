@@ -153,7 +153,7 @@ void UAlphaMainMenuWidget::EnsureLayout()
 	BtnQuit->OnClicked.AddDynamic(this, &UAlphaMainMenuWidget::HandleQuitClicked);
 
 	UTextBlock* VersionLbl = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("VersionLbl"));
-	VersionLbl->SetText(FText::FromString(TEXT("v0.8.0 · Unreal Engine 5.4 Vulkan Mobile")));
+	VersionLbl->SetText(FText::FromString(TEXT("v0.8.1 · Unreal Engine 5.4 Vulkan Mobile")));
 	VersionLbl->SetFont(FCoreStyle::GetDefaultFontStyle("Regular", 10));
 	VersionLbl->SetColorAndOpacity(FSlateColor(FLinearColor(0.55f, 0.56f, 0.54f, 0.78f)));
 	if (UCanvasPanelSlot* S = Root->AddChildToCanvas(VersionLbl))

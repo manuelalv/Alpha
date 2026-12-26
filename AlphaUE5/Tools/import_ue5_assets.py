@@ -161,9 +161,7 @@ def create_or_load_material(name, package_path="/Game/Materials"):
     ensure_dir(package_path)
     full_path = f"{package_path}/{name}"
     if unreal.EditorAssetLibrary.does_asset_exist(full_path):
-        mat = unreal.EditorAssetLibrary.load_asset(full_path)
-        unreal.MaterialEditingLibrary.delete_all_material_expressions(mat)
-        return mat
+        unreal.EditorAssetLibrary.delete_asset(full_path)
     factory = unreal.MaterialFactoryNew()
     return unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, package_path, unreal.Material, factory)
 
@@ -238,8 +236,15 @@ def build_base_materials():
     mel.connect_material_expressions(mask_xy, "", uv_final, "B")
     mel.connect_material_expressions(nz_sharp, "", uv_final, "Alpha")
 
+    def_albedo = unreal.EditorAssetLibrary.load_asset("/Game/Materials/Textures/T_wall_hospital_albedo")
+    def_rough = unreal.EditorAssetLibrary.load_asset("/Game/Materials/Textures/T_wall_hospital_roughness")
+    def_norm = unreal.EditorAssetLibrary.load_asset("/Game/Materials/Textures/T_wall_hospital_normal")
+    def_ao = unreal.EditorAssetLibrary.load_asset("/Game/Materials/Textures/T_wall_hospital_ao")
+
     t_base = mel.create_material_expression(m_pbr, unreal.MaterialExpressionTextureSampleParameter2D, -340, -240)
     t_base.set_editor_property("parameter_name", "BaseColorTex")
+    if def_albedo:
+        t_base.set_editor_property("texture", def_albedo)
     mel.connect_material_expressions(uv_final, "", t_base, "UVs")
 
     tint = mel.create_material_expression(m_pbr, unreal.MaterialExpressionVectorParameter, -340, -440)
@@ -258,19 +263,25 @@ def build_base_materials():
 
     t_rough = mel.create_material_expression(m_pbr, unreal.MaterialExpressionTextureSampleParameter2D, -340, 40)
     t_rough.set_editor_property("parameter_name", "RoughnessTex")
-    t_rough.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    if def_rough:
+        t_rough.set_editor_property("texture", def_rough)
+    t_rough.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
     mel.connect_material_expressions(uv_final, "", t_rough, "UVs")
     mel.connect_material_property(t_rough, "R", unreal.MaterialProperty.MP_ROUGHNESS)
 
     t_norm = mel.create_material_expression(m_pbr, unreal.MaterialExpressionTextureSampleParameter2D, -340, 280)
     t_norm.set_editor_property("parameter_name", "NormalTex")
+    if def_norm:
+        t_norm.set_editor_property("texture", def_norm)
     t_norm.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
     mel.connect_material_expressions(uv_final, "", t_norm, "UVs")
     mel.connect_material_property(t_norm, "RGB", unreal.MaterialProperty.MP_NORMAL)
 
     t_ao = mel.create_material_expression(m_pbr, unreal.MaterialExpressionTextureSampleParameter2D, -340, 520)
     t_ao.set_editor_property("parameter_name", "AOTex")
-    t_ao.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    if def_ao:
+        t_ao.set_editor_property("texture", def_ao)
+    t_ao.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
     mel.connect_material_expressions(uv_final, "", t_ao, "UVs")
     mel.connect_material_property(t_ao, "R", unreal.MaterialProperty.MP_AMBIENT_OCCLUSION)
 

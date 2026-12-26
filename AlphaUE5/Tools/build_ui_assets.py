@@ -30,11 +30,9 @@ def build_film_grain_vignette_material():
     mel = unreal.MaterialEditingLibrary
 
     if unreal.EditorAssetLibrary.does_asset_exist(full_path):
-        mat = unreal.EditorAssetLibrary.load_asset(full_path)
-        mel.delete_all_material_expressions(mat)
-    else:
-        factory = unreal.MaterialFactoryNew()
-        mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(mat_name, UI_PKG, unreal.Material, factory)
+        unreal.EditorAssetLibrary.delete_asset(full_path)
+    factory = unreal.MaterialFactoryNew()
+    mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset(mat_name, UI_PKG, unreal.Material, factory)
 
     mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_UI)
     mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)

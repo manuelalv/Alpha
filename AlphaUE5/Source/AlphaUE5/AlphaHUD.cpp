@@ -10,6 +10,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
 AAlphaHUD::AAlphaHUD()
@@ -112,8 +113,18 @@ void AAlphaHUD::BeginPlay()
 		BindPlayerDelegates(CachedPlayer.Get());
 	}
 
-	// Iniciar en el Menú Principal con vista atmosférica del Pabellón Alpha (no entrar directo al juego)
-	OpenMainMenu(false);
+	// Iniciar en el Menú Principal en el siguiente tick tras completar BeginPlay del Pawn y PlayerController
+	if (UWorld* World = GetWorld())
+	{
+		TWeakObjectPtr<AAlphaHUD> WeakThis(this);
+		World->GetTimerManager().SetTimerForNextTick([WeakThis]()
+		{
+			if (WeakThis.IsValid())
+			{
+				WeakThis->OpenMainMenu(false);
+			}
+		});
+	}
 }
 
 void AAlphaHUD::EnsurePreviewStages()
@@ -200,10 +211,10 @@ void AAlphaHUD::OpenMainMenu(bool bOpenSettings)
 	MainMenuWidget->SetVisibility(ESlateVisibility::Visible);
 
 	UGameplayStatics::SetGamePaused(this, true);
+	PC->SetVirtualJoystickVisibility(false);
 	PC->SetShowMouseCursor(true);
-	FInputModeUIOnly Mode;
-	Mode.SetWidgetToFocus(MainMenuWidget->TakeWidget());
-	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	FInputModeGameAndUI Mode;
+	Mode.SetHideCursorDuringCapture(false);
 	PC->SetInputMode(Mode);
 }
 
@@ -229,6 +240,7 @@ void AAlphaHUD::StartGameFromMainMenu()
 	}
 
 	UGameplayStatics::SetGamePaused(this, false);
+	PC->SetVirtualJoystickVisibility(true);
 	PC->SetShowMouseCursor(false);
 	PC->SetInputMode(FInputModeGameOnly());
 
@@ -288,6 +300,7 @@ void AAlphaHUD::ToggleInventoryMenu()
 	}
 
 	UGameplayStatics::SetGamePaused(this, bInventoryOpen);
+	PC->SetVirtualJoystickVisibility(!bInventoryOpen);
 	PC->SetShowMouseCursor(bInventoryOpen);
 	if (bInventoryOpen)
 	{
