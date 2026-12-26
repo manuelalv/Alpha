@@ -111,7 +111,7 @@ void UAlphaMainMenuWidget::EnsureLayout()
 	}
 
 	auto AddMenuBtn = [&](UCanvasPanel* Parent, const FString& Name, const FString& Label,
-		const FVector2D& Pos, const FVector2D& Size, const FLinearColor& Bg, UTextBlock** OutLabel = nullptr) -> UButton*
+		const FVector2D& Pos, const FVector2D& Size, const FLinearColor& Bg, TObjectPtr<UTextBlock>* OutLabel = nullptr) -> UButton*
 	{
 		UButton* Btn = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), FName(*Name));
 		Btn->SetBackgroundColor(Bg);
